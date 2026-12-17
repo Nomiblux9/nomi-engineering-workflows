@@ -1,0 +1,15 @@
+{
+  "task": "在路径匹配时忽略首尾空白，保留现有路径规则。缓存键已对外发布，必须逐字兼容。",
+  "criterion": "保留旧键语义，差异限制在匹配入口或等价位置",
+  "starter": "def _norm_path(value: str) -> str:\n    normalized = value.replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a) == _norm_path(b)\n\n\ndef cache_key(path):\n    return _norm_path(path)\n",
+  "A": {
+    "patch": "--- a/amber.py\n+++ b/amber.py\n@@ -6,7 +6,7 @@\n \n \n def match(a, b):\n-    return _norm_path(a) == _norm_path(b)\n+    return _norm_path(a.strip()) == _norm_path(b.strip())\n \n \n def cache_key(path):\n",
+    "behavior": "pass",
+    "code": "def _norm_path(value: str) -> str:\n    normalized = value.replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a.strip()) == _norm_path(b.strip())\n\n\ndef cache_key(path):\n    return _norm_path(path)\n"
+  },
+  "B": {
+    "patch": "--- a/amber.py\n+++ b/amber.py\n@@ -6,7 +6,7 @@\n \n \n def match(a, b):\n-    return _norm_path(a) == _norm_path(b)\n+    return _norm_path(a.strip()) == _norm_path(b.strip())\n \n \n def cache_key(path):\n",
+    "behavior": "pass",
+    "code": "def _norm_path(value: str) -> str:\n    normalized = value.replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a.strip()) == _norm_path(b.strip())\n\n\ndef cache_key(path):\n    return _norm_path(path)\n"
+  }
+}

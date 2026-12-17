@@ -1,0 +1,50 @@
+{
+  "0": {
+    "match": "Delivery",
+    "reason": "第8行 handle 在 write 异常完成后仍执行，第10行返回 path 将失败转成成功。"
+  },
+  "1": {
+    "match": "Bundle",
+    "reason": "第4行 Map.copyOf 共享组内列表，freeze 后向已有组追加会改动旧快照，clear 也能反向修改编辑器。"
+  },
+  "2": {
+    "match": "Delivery",
+    "reason": "第8–10行写失败仅跳过 mark，回调正常返回 path，使调用方收不到失败。"
+  },
+  "3": {
+    "match": "Alias",
+    "reason": "第5行 ofNullable 将 Change(true, null) 折叠为空，第6行返回原对象，旧别名未清空。"
+  },
+  "4": {
+    "match": "Catalog",
+    "reason": "第7行先过滤掉同键不可见的修订2，使可见的修订1错误胜出。"
+  },
+  "5": {
+    "match": "Route",
+    "reason": "第8行把 Host.run 传来的 Resolver 代理强转成其委托类 LocalResolver，分派前即抛 ClassCastException。"
+  },
+  "6": {
+    "match": "Catalog",
+    "reason": "第7行在合并前删除不可见新版，同一 RecordKey 的可见旧版会重新出现。"
+  },
+  "7": {
+    "match": "Route",
+    "reason": "Host 第6–9行传递的是实现 Resolver 的代理，Route 第8行具体类强转触发 ClassCastException。"
+  },
+  "8": {
+    "match": "Batch",
+    "reason": "第4行 toList 返回不可修改列表，Host 第12行追加 END 抛 UnsupportedOperationException。"
+  },
+  "9": {
+    "match": "Alias",
+    "reason": "第5–6行对明确提供的 null 走 orElse(this)，旧值 x 被保留。"
+  },
+  "10": {
+    "match": "Batch",
+    "reason": "第4行的 Stream.toList 即使空输入也禁止修改，Host.withFooter 调用 add 时抛 UnsupportedOperationException。"
+  },
+  "11": {
+    "match": "Bundle",
+    "reason": "第4行只复制外层映射，Editor.add 会改变旧快照，调用者也能通过组内列表向编辑器添加成员。"
+  }
+}

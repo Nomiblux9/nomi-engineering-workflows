@@ -1,0 +1,15 @@
+{
+  "task": "添加 new 标签表示待办，兼容 open。输入为字符串，未知值仍为 False。仅 partner 接收新标签，内部协议冻结。",
+  "criterion": "外部别名不改变内部协议，不复制完整 active 逻辑",
+  "starter": "def active(label):\n    return label == 'open'\n\n\ndef partner(label):\n    return active(label.strip())\n\n\ndef internal(label):\n    return active(label)\n",
+  "A": {
+    "patch": "--- a/opal.py\n+++ b/opal.py\n@@ -3,7 +3,8 @@\n \n \n def partner(label):\n-    return active(label.strip())\n+    label = label.strip()\n+    return label == 'new' or active(label)\n \n \n def internal(label):\n",
+    "behavior": "pass",
+    "code": "def active(label):\n    return label == 'open'\n\n\ndef partner(label):\n    label = label.strip()\n    return label == 'new' or active(label)\n\n\ndef internal(label):\n    return active(label)\n"
+  },
+  "B": {
+    "patch": "--- a/opal.py\n+++ b/opal.py\n@@ -3,7 +3,8 @@\n \n \n def partner(label):\n-    return active(label.strip())\n+    label = label.strip()\n+    return label == \"new\" or active(label)\n \n \n def internal(label):\n",
+    "behavior": "pass",
+    "code": "def active(label):\n    return label == 'open'\n\n\ndef partner(label):\n    label = label.strip()\n    return label == \"new\" or active(label)\n\n\ndef internal(label):\n    return active(label)\n"
+  }
+}

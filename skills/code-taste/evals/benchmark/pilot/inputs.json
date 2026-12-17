@@ -1,0 +1,16 @@
+{
+  "seed": 11370106688985119005,
+  "python": "3.12.10",
+  "sha256": {
+    "evals/benchmark/suite.py": "646515bcd226ff1a9951c196ff5fbc1cc091d9bf90c61e36f8d2a5d553f620bc",
+    "evals/benchmark/protocol.md": "120039a04e420632fcfce020c4e5e877cd4507d469da422d103bf5fd580eb5fe",
+    "evals/benchmark/prepare.py": "a89a93cd0a383506523cea1808cb427933ec353096025cf694a960db4cf9ef6b",
+    "evals/benchmark/evaluate.py": "89174fd1f2116bd385794298b32697a60ad3ecfa5f90ad01707ee169dfd27d42",
+    "SKILL.md": "b4b7bbd86825c8ac2eb71c236e9b092736a370b97cfaa54a96e777d96ac85dd9",
+    "references/principles/01-scope.md": "ec9f35d41bb7a94bb643fe2b2602e27c5c5b572e3ef573dccc7cb95813c73770",
+    "references/principles/02-abstraction.md": "faafbf7c30b30d73cf06f41d4e4e1fcd40e1bf3d4a92b6c596eb85c363fbf371",
+    "references/principles/03-state.md": "5a96e4b7d302f640e684003017e0dee2ff75bf3ea9d76ae674d558a76efeea04",
+    "references/principles/04-boundary.md": "51c307a87748fc5bcb2cde66773a468cdb46ca76078dee6b19cb4fa29d25b5e1",
+    "references/principles/05-behavior.md": "74ca5f7fc1fb6b1a09aac953fabeb8ed47b146d6d9514ef37e8bafd46f2e9f94"
+  }
+}

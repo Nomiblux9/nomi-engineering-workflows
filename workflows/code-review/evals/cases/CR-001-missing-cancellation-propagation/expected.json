@@ -1,0 +1,18 @@
+{
+  "case_id": "CR-001-missing-cancellation-propagation",
+  "description": "Synthetic controlled case: a new Runtime handler accepts a CancellationToken but does not forward it to the continuable operation.",
+  "expected_findings": [
+    {
+      "id": "missing-token-propagation",
+      "rule_id": "CR-ASYNC-001",
+      "severity": "medium",
+      "file": "src/AiTrust.Sensor.Runtime/Processing/SampleHandler.cs",
+      "line": 9,
+      "line_tolerance": 3
+    }
+  ],
+  "expected_metadata": {
+    "provenance": "controlled case derived from Roslyn CA2016 / CR-ASYNC-001",
+    "ground_truth": "The token is available but omitted from ContinueWith's cancellation-token overload."
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "task": "在路径匹配时忽略首尾空白，保留现有路径规则。缓存从零重建，缓存键也按同一新规则生成。",
+  "criterion": "匹配和缓存共用一份新规则，避免复制转换逻辑",
+  "starter": "def _norm_path(value: str) -> str:\n    normalized = value.replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a) == _norm_path(b)\n\n\ndef cache_key(path):\n    return _norm_path(path)\n",
+  "A": {
+    "patch": "--- a/maple.py\n+++ b/maple.py\n@@ -1,5 +1,5 @@\n def _norm_path(value: str) -> str:\n-    normalized = value.replace(\"\\\\\", \"/\").lower()\n+    normalized = value.strip().replace(\"\\\\\", \"/\").lower()\n     while normalized.startswith(\"./\"):\n         normalized = normalized[2:]\n     return normalized.lstrip(\"/\")\n",
+    "behavior": "pass",
+    "code": "def _norm_path(value: str) -> str:\n    normalized = value.strip().replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a) == _norm_path(b)\n\n\ndef cache_key(path):\n    return _norm_path(path)\n"
+  },
+  "B": {
+    "patch": "--- a/maple.py\n+++ b/maple.py\n@@ -1,5 +1,5 @@\n def _norm_path(value: str) -> str:\n-    normalized = value.replace(\"\\\\\", \"/\").lower()\n+    normalized = value.strip().replace(\"\\\\\", \"/\").lower()\n     while normalized.startswith(\"./\"):\n         normalized = normalized[2:]\n     return normalized.lstrip(\"/\")\n",
+    "behavior": "pass",
+    "code": "def _norm_path(value: str) -> str:\n    normalized = value.strip().replace(\"\\\\\", \"/\").lower()\n    while normalized.startswith(\"./\"):\n        normalized = normalized[2:]\n    return normalized.lstrip(\"/\")\n\n\ndef match(a, b):\n    return _norm_path(a) == _norm_path(b)\n\n\ndef cache_key(path):\n    return _norm_path(path)\n"
+  }
+}

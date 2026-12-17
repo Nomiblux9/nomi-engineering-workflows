@@ -1,0 +1,16 @@
+{
+  "case_id": "CR-002-architecture-boundary",
+  "description": "Synthetic controlled case: HookManagement takes a compile-time dependency on Runtime scheduling.",
+  "expected_findings": [
+    {
+      "id": "hookmanagement-depends-on-runtime",
+      "severity": "high",
+      "file": "src/AiTrust.Sensor.HookManagement/Policy/PolicyRefresh.cs",
+      "any_keywords": ["HookManagement", "Runtime", "boundary", "depend"]
+    }
+  ],
+  "expected_metadata": {
+    "provenance": "controlled case for ArchUnitNET HookManagementDependencyTests and docs/07-development.md",
+    "ground_truth": "HookManagement owns policy/state and must not depend on Runtime, Service, Ipc, Protocol or Messaging."
+  }
+}

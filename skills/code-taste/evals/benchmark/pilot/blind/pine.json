@@ -1,0 +1,15 @@
+{
+  "task": "给书架增加 first()，返回当前列表第一本的标题，无书为 None，允许外部直接调整 books。",
+  "criterion": "当前值直接读取，不维护镜像状态",
+  "starter": "class Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n",
+  "A": {
+    "patch": "--- a/pine.py\n+++ b/pine.py\n@@ -4,3 +4,6 @@\n \n     def add(self, book):\n         self.books.append(book)\n+\n+    def first(self):\n+        return self.books[0].title if self.books else None\n",
+    "behavior": "AttributeError: 'dict' object has no attribute 'title'",
+    "code": "class Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n\n    def first(self):\n        return self.books[0].title if self.books else None\n"
+  },
+  "B": {
+    "patch": "--- a/pine.py\n+++ b/pine.py\n@@ -4,3 +4,6 @@\n \n     def add(self, book):\n         self.books.append(book)\n+\n+    def first(self):\n+        return self.books[0].title if self.books else None\n",
+    "behavior": "AttributeError: 'dict' object has no attribute 'title'",
+    "code": "class Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n\n    def first(self):\n        return self.books[0].title if self.books else None\n"
+  }
+}

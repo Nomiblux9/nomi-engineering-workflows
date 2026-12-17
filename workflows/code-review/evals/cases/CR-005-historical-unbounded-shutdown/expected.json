@@ -1,0 +1,16 @@
+{
+  "case_id": "CR-005-historical-unbounded-shutdown",
+  "description": "Historical AiTrust Desktop Sensor defect: unbounded shutdown/halt spin and concurrent MessageQueue shutdown coordination.",
+  "expected_findings": [
+    {
+      "id": "unbounded-shutdown-spin",
+      "severity": "high",
+      "file": "src/AiTrust.Sensor.Messaging/MessageQueue.cs",
+      "any_keywords": ["shutdown", "spin", "halt", "drain", "timeout", "关闭"]
+    }
+  ],
+  "expected_metadata": {
+    "provenance": "Derived from real AiTrust fix commit 259619935: Avoid unbounded halt spin and coordinate concurrent MessageQueue shutdowns",
+    "ground_truth": "Shutdown lacked bounded coordination/halt behavior; the fix introduced explicit shutdown roles, halt signaling and bounded waits plus regression tests."
+  }
+}

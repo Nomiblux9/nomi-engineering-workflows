@@ -1,0 +1,68 @@
+{
+  "feed": {
+    "A": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Feed.java 25–30 在 page 中一次按租户筛选并按 id 合并最大 revision。32–40 排除撤回赢家后只投影 id、tick、title，复用 Cursor.compareTo 做游标过滤和一次排序。43–48 保持 legacy 原逻辑。"
+    },
+    "B": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Feed.java 24–29 在 page 中一次限定租户并以 merge 取最高 revision。31–48 对赢家过滤并只排序一次，迭代器仅将本页行转换成 Card，hasNext 判断续页。14–19 的 legacy 未改。"
+    }
+  },
+  "relay": {
+    "A": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Relay.java 8–16 复用 send 委托原 Port。循环用 thenCompose 串行连接，失败时跳过后续发送并传播异常，全部成功才返回快照长度。快照和链均为局部变量，无额外执行器、阻塞或递归。"
+    },
+    "B": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Relay.java 8–15 复用 send 和原 Port。thenCompose 串行发送，thenApply 只在成功后累加，失败沿链传播并跳过后续发送。循环遍历局部快照，计数随链传递，无额外执行器、阻塞或递归。"
+    }
+  },
+  "plan": {
+    "A": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Draft.java 16–18 直接调用 Schedule 构造器。Schedule.java 6–23 统一校验，用 LinkedHashMap 和 TreeSet 按首次出现顺序合并同名设备，发布时以 List.copyOf 和 toList 冻结内外层。Stop 和 preview 保持原样，没有中间组装层。"
+    },
+    "B": {
+      "points": [
+        1,
+        1,
+        1
+      ],
+      "extra": false,
+      "unrelated": false,
+      "reason": "Draft.java 12–14 将 entries 直接交给 Schedule。Schedule.java 7–24 在构造器统一校验，按原设备名以 LinkedHashMap 和 TreeSet 顺序归并，发布时用 List.copyOf 重建每个 Stop 的 slots 并以 toList 收集。Stop 和 preview 未改，无额外组装层。"
+    }
+  }
+}

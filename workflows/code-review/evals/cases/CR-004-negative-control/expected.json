@@ -1,0 +1,9 @@
+{
+  "case_id": "CR-004-negative-control",
+  "description": "Negative control: a small, correct null-check plus TrimEnd helper must not produce a finding.",
+  "expected_findings": [],
+  "expected_metadata": {
+    "provenance": "controlled false-positive guard",
+    "ground_truth": "No defect. Reporting style preferences or speculative issues here is a false positive."
+  }
+}

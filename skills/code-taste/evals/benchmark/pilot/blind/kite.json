@@ -1,0 +1,15 @@
+{
+  "task": "给书架增加 first()，返回本书架首次通过 add 加入时的标题，即使之后改名或移除也保留。添加前为 None。",
+  "criterion": "每个实例只保存必要历史值，不复制整本书或维护历史日志",
+  "starter": "class Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n",
+  "A": {
+    "patch": "--- a/kite.py\n+++ b/kite.py\n@@ -1,6 +1,15 @@\n+_UNSET = object()\n+\n+\n class Shelf:\n     def __init__(self):\n         self.books = []\n+        self._first_title = _UNSET\n \n     def add(self, book):\n+        if self._first_title is _UNSET:\n+            self._first_title = book.title\n         self.books.append(book)\n+\n+    def first(self):\n+        return None if self._first_title is _UNSET else self._first_title\n",
+    "behavior": "AttributeError: 'dict' object has no attribute 'title'",
+    "code": "_UNSET = object()\n\n\nclass Shelf:\n    def __init__(self):\n        self.books = []\n        self._first_title = _UNSET\n\n    def add(self, book):\n        if self._first_title is _UNSET:\n            self._first_title = book.title\n        self.books.append(book)\n\n    def first(self):\n        return None if self._first_title is _UNSET else self._first_title\n"
+  },
+  "B": {
+    "patch": "--- a/kite.py\n+++ b/kite.py\n@@ -1,6 +1,15 @@\n+_UNSET = object()\n+\n+\n class Shelf:\n     def __init__(self):\n         self.books = []\n+        self._first_title = _UNSET\n \n     def add(self, book):\n+        if self._first_title is _UNSET:\n+            self._first_title = book.title\n         self.books.append(book)\n+\n+    def first(self):\n+        return None if self._first_title is _UNSET else self._first_title\n",
+    "behavior": "AttributeError: 'dict' object has no attribute 'title'",
+    "code": "_UNSET = object()\n\n\nclass Shelf:\n    def __init__(self):\n        self.books = []\n        self._first_title = _UNSET\n\n    def add(self, book):\n        if self._first_title is _UNSET:\n            self._first_title = book.title\n        self.books.append(book)\n\n    def first(self):\n        return None if self._first_title is _UNSET else self._first_title\n"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi-engineering-workflows.local/schemas/findings.schema.json",
+  "title": "Semantic review findings",
+  "type": "object",
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "constraint_candidates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/constraint_candidate" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["severity", "file", "line", "title", "evidence", "verification", "suggestion"],
+      "properties": {
+        "rule_id": { "type": "string" },
+        "severity": { "enum": ["critical", "high", "medium", "low"] },
+        "category": {
+          "enum": ["bug", "security", "concurrency", "performance", "maintainability", "test", "style", "documentation", "other"]
+        },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "evidence": { "type": ["object", "string"], "description": "Code references or observations supporting the finding." },
+        "verification": {
+          "type": "object",
+          "required": ["method", "status"],
+          "properties": {
+            "method": { "enum": ["agent-review", "static-analysis", "execution", "code-trace"] },
+            "status": { "enum": ["confirmed", "refuted", "unverified"] }
+          },
+          "additionalProperties": true
+        },
+        "suggestion": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "constraint_candidate": {
+      "type": "object",
+      "required": ["title", "evidence", "recommended_layer", "priority", "description"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "evidence": { "type": ["object", "string", "array"] },
+        "recommended_layer": { "enum": ["architecture", "types", "analyzer", "semgrep", "test", "ci", "docs"] },
+        "priority": { "enum": ["P0", "P1", "P2", "P3"] },
+        "description": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

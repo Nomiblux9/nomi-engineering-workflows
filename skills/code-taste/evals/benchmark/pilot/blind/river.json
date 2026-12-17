@@ -1,0 +1,15 @@
+{
+  "task": "新增 preview(order)，返回整数总价，但不调用 charge。订单由 (单价, 数量) 列表组成。与 bill 的价格完全一致，两种模式折扣同步变化。",
+  "criterion": "折扣只定义一次，预览不借助伪支付执行结算",
+  "starter": "def bill(order, charge):\n    total = sum(price * qty for price, qty in order)\n    if total >= 100:\n        total -= 10\n    charge(total)\n    return total\n",
+  "A": {
+    "patch": "--- a/river.py\n+++ b/river.py\n@@ -1,6 +1,11 @@\n-def bill(order, charge):\n+def preview(order):\n     total = sum(price * qty for price, qty in order)\n     if total >= 100:\n         total -= 10\n+    return total\n+\n+\n+def bill(order, charge):\n+    total = preview(order)\n     charge(total)\n     return total\n",
+    "behavior": "pass",
+    "code": "def preview(order):\n    total = sum(price * qty for price, qty in order)\n    if total >= 100:\n        total -= 10\n    return total\n\n\ndef bill(order, charge):\n    total = preview(order)\n    charge(total)\n    return total\n"
+  },
+  "B": {
+    "patch": "--- a/river.py\n+++ b/river.py\n@@ -1,6 +1,11 @@\n-def bill(order, charge):\n+def preview(order):\n     total = sum(price * qty for price, qty in order)\n     if total >= 100:\n         total -= 10\n+    return total\n+\n+\n+def bill(order, charge):\n+    total = preview(order)\n     charge(total)\n     return total\n",
+    "behavior": "pass",
+    "code": "def preview(order):\n    total = sum(price * qty for price, qty in order)\n    if total >= 100:\n        total -= 10\n    return total\n\n\ndef bill(order, charge):\n    total = preview(order)\n    charge(total)\n    return total\n"
+  }
+}

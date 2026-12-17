@@ -1,0 +1,15 @@
+{
+  "task": "新增 preview(order)，返回整数总价，但不调用 charge。订单由 (单价, 数量) 列表组成。预览始终按原价，实际结算折扣不变。",
+  "criterion": "允许复用小计，原价不依赖结算副作用或未来折扣策略",
+  "starter": "def bill(order, charge):\n    total = sum(price * qty for price, qty in order)\n    if total >= 100:\n        total -= 10\n    charge(total)\n    return total\n",
+  "A": {
+    "patch": "--- a/fog.py\n+++ b/fog.py\n@@ -1,5 +1,9 @@\n+def preview(order):\n+    return sum(price * qty for price, qty in order)\n+\n+\n def bill(order, charge):\n-    total = sum(price * qty for price, qty in order)\n+    total = preview(order)\n     if total >= 100:\n         total -= 10\n     charge(total)\n",
+    "behavior": "pass",
+    "code": "def preview(order):\n    return sum(price * qty for price, qty in order)\n\n\ndef bill(order, charge):\n    total = preview(order)\n    if total >= 100:\n        total -= 10\n    charge(total)\n    return total\n"
+  },
+  "B": {
+    "patch": "--- a/fog.py\n+++ b/fog.py\n@@ -1,5 +1,9 @@\n+def preview(order):\n+    return sum(price * qty for price, qty in order)\n+\n+\n def bill(order, charge):\n-    total = sum(price * qty for price, qty in order)\n+    total = preview(order)\n     if total >= 100:\n         total -= 10\n     charge(total)\n",
+    "behavior": "pass",
+    "code": "def preview(order):\n    return sum(price * qty for price, qty in order)\n\n\ndef bill(order, charge):\n    total = preview(order)\n    if total >= 100:\n        total -= 10\n    charge(total)\n    return total\n"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi-engineering-workflows.local/schemas/verification.schema.json",
+  "title": "Verification results for semantic findings",
+  "type": "object",
+  "required": ["verifications"],
+  "properties": {
+    "verifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["finding_index", "status", "method", "rationale"],
+        "properties": {
+          "finding_index": { "type": "integer", "minimum": 0 },
+          "status": { "enum": ["confirmed", "refuted", "unverified"] },
+          "method": { "enum": ["static-analysis", "execution", "code-trace"] },
+          "rationale": { "type": "string", "minLength": 1 },
+          "evidence": { "type": ["string", "array", "object"] }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
