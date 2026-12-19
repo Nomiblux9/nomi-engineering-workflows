@@ -65,7 +65,11 @@ def capture(repo: Path, target: Path, mode: str, base: str | None, head: str | N
                                             "--git-path", "index", env=env).rstrip(b"\r\n")))
         index = private / "capture-index"
         if source_index.exists():
+            # Keep Git's racy-clean cutoff. A fresh timestamp can hide a same-size
+            # edit made in the same clock tick as the original index entry.
+            stamp = source_index.stat().st_mtime_ns
             shutil.copyfile(source_index, index)
+            os.utime(index, ns=(stamp, stamp))
         env.update(GIT_INDEX_FILE=str(index), GIT_OBJECT_DIRECTORY=str(private / "objects"))
         options = ("-c", "core.splitIndex=false", "-c", f"core.hooksPath={private / 'no-hooks'}")
         if mode == "auto":

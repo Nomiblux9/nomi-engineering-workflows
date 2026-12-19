@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nomi-engineering-workflows.local/schemas/verification.schema.json",
-  "title": "Verification results for semantic findings",
+  "title": "Verification results for grouped advisory candidates",
   "type": "object",
   "required": ["verifications"],
   "properties": {
@@ -11,6 +11,21 @@
         "type": "object",
         "required": ["finding_index", "status", "method", "rationale"],
         "properties": {
+          "contract": {
+            "description": "For confirmed decisions, supply every field. The runner checks citations per candidate.",
+            "type": "object",
+            "properties": {
+              "basis": { "type": "string", "description": "api, project, test, caller, invariant or compatibility" },
+              "source": { "type": "string", "description": "context, index:path or base:path" },
+              "line": { "type": "integer" },
+              "quote": { "type": "string" },
+              "requirement": { "type": "string" },
+              "trigger": { "type": "string" },
+              "observed": { "type": "string" },
+              "countercheck": { "type": "string" }
+            }
+          },
+          "duplicate_of": { "type": "integer", "minimum": 0 },
           "finding_index": { "type": "integer", "minimum": 0 },
           "status": { "enum": ["confirmed", "refuted", "unverified"] },
           "method": { "enum": ["static-analysis", "execution", "code-trace"] },

@@ -22,6 +22,18 @@ Optional advisory review instruments are selected explicitly with repeatable
 deterministic verdict and failures are recorded on their advisory records.
 Use `python -m nomi_engineering_workflows` when the console script is not installed.
 
+With an adapter, the runner selects shared [Code Taste](../../skills/code-taste/SKILL.md)
+pages from changed lines and language. Default `--taste-mode auto` starts with
+compact guidance. For complex findings name the applicable IDs and describe
+the exception in `design_question` so the verifier receives the relevant full pages.
+Use `--taste-mode lite`, `--taste-mode full` or `--no-taste` for comparisons.
+Keep the CR rule ID and cite applicable principles only as supporting metadata.
+Review the merged candidates from every source in a fresh verification pass.
+Require a binding contract, pinned citation, trigger, consequence and a check
+against allowed alternatives before confirmation. Leave unspecified guarantees
+unverified, including assumptions about fair scheduling. Use the effective
+decision in `review.json` when summarizing results.
+
 ## Principles (pstack-inspired orchestration)
 
 - State the goal and the smallest change that satisfies it before reviewing details.

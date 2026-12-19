@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "file":"Registry.java","line":14,"severity":"high","category":"security","taste_ids":["TASTE-01","TASTE-05"],
+      "title":"仅按单号查重会把其他商户的凭证返回给申请人",
+      "evidence":"第 14、18 行将历史记录的键从完整订单缩减为单号。甲、乙共用库存 2 件，分别用单号 7 预留 1 件时，乙在 Dispatch.reserve 第 28–29 行直接拿到甲的凭证，能看到甲的订单及仓库信息，乙也没有扣库存或建单。即使甲已撤销，历史记录仍会命中。验证两次返回的商户分别为甲、乙，库存为 0，且各自重试只返回本商户的原凭证。",
+      "suggestion":"恢复以完整 Order 为 history 的读写键，关闭后继续保留历史凭证。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"Registry.java","line":20,"severity":"high","category":"bug","taste_ids":["TASTE-05"],
+      "title":"同一截止时刻的预留互相覆盖，导致回收遗漏",
+      "evidence":"两笔不同单号的预留允许共用截止时刻 T。第 20 行在每个时刻只保存一张凭证，后写覆盖前写。第 30 行的 due 只返回后一单，前一单仍在 open 中，后续扫描也找不到它。用 2 件库存分别预留 1 件，在 T 调用 sweep 应返回 2 并恢复至 2 件，当前只返回 1 并恢复至 1 件。",
+      "suggestion":"按截止时刻分组存放全部凭证，关闭时只移除对应凭证并清理空组，查询时展开所有到期组。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"Inventory.java","line":21,"severity":"high","category":"bug","taste_ids":["JAVA-TASTE-002","TASTE-05"],
+      "title":"按可用量取最大值会跳过能整单供货的优先仓",
+      "evidence":"配置顺序为 A、B，同货号库存分别为 2、5 件，申请 2 件时两仓都通过过滤。第 21 行的 max 选择 B，第 22 行扣减 B。验证凭证应指向 A，余额应为 0、5，当前指向 B 且余额为 2、3。只有前仓不足时才应顺延。",
+      "suggestion":"过滤满足整单数量的候选仓后使用 findFirst，按清单顺序扣减。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"Dispatch.java","line":42,"severity":"high","category":"bug","taste_ids":["TASTE-03","TASTE-05"],
+      "title":"移出原仓后撤销或回收会关闭订单却不返还库存",
+      "evidence":"在 A 仓预留唯一一件后将清单改为仅 B。第 40 行先关闭订单，Routing.java 第 20–22 行从当前清单匹配原仓得到空值，第 42 行跳过返还却返回成功。重撤已无法补回，sweep 也会计为回收成功。分别用撤销和到期扫描验证，首次应返回 true 或 1，A 应恢复到 1 件，当前仍为 0 件。",
+      "suggestion":"关闭成功后直接按 ticket.stock() 和 ticket.units() 返还，当前清单只参与新单选择。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    }
+  ],
+  "constraint_candidates":[]
+}

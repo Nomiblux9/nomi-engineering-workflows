@@ -1,0 +1,14 @@
+{
+  "java": {
+    "J1": "pass",
+    "J2": "pass",
+    "J3": "pass",
+    "J4": "pass"
+  },
+  "csharp": {
+    "C1": "pass",
+    "C2": "pass",
+    "C3": "pass",
+    "C4": "pass"
+  }
+}

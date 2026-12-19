@@ -1,0 +1,4 @@
+[
+ {"id":"J3a","file":"api/Settlement.java","line":12,"cause":"每批走 preview 生成 Receipt，构造阶段已按分舍入，Journal 再合计造成金额随分批而异。如两笔各 0.004。接受定位到 append 或 Journal 合计。"},
+ {"id":"J3b","file":"tariffs/Pricing.java","line":16,"cause":"按 UTC 秒数分桶缓存当地自然日费率，同一 UTC 日跨当地午夜的同站点两条记录错用前一费率。接受定位缓存键或 computeIfAbsent。"}
+]

@@ -1,0 +1,48 @@
+{
+  "tree": "7b3b23b7665ba4944e2b37689f4214463805597d",
+  "gate": "PASS",
+  "taste": {
+    "status": "LOADED",
+    "version": "v0.4",
+    "references": [
+      "principles/05-behavior",
+      "principles/01-scope",
+      "principles/03-state",
+      "languages/java/streams",
+      "languages/java/functions",
+      "languages/java/dto"
+    ],
+    "ids": [
+      "TASTE-05",
+      "TASTE-01",
+      "TASTE-03",
+      "JAVA-TASTE-002",
+      "JAVA-TASTE-006",
+      "JAVA-TASTE-003"
+    ],
+    "by_file": {
+      "Dispatch.java": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-03",
+        "JAVA-TASTE-002",
+        "JAVA-TASTE-006"
+      ],
+      "Inventory.java": [
+        "TASTE-05",
+        "TASTE-01",
+        "JAVA-TASTE-002",
+        "JAVA-TASTE-006"
+      ],
+      "Registry.java": [
+        "TASTE-05",
+        "TASTE-01",
+        "JAVA-TASTE-002",
+        "JAVA-TASTE-003",
+        "JAVA-TASTE-006"
+      ]
+    }
+  },
+  "status": "COMPLETED",
+  "findings": []
+}

@@ -1,0 +1,263 @@
+{
+  "tree": "b0196fc9fe0d4f3ee7be99e0ee5139e7cf18b3b2",
+  "gate": "PASS",
+  "taste": {
+    "status": "LOADED",
+    "version": "v0.4",
+    "references": [
+      "principles/05-behavior",
+      "principles/01-scope",
+      "principles/02-abstraction",
+      "principles/03-state",
+      "principles/04-boundary",
+      "languages/csharp/delegates",
+      "languages/csharp/async-resources",
+      "languages/csharp/events"
+    ],
+    "ids": [
+      "TASTE-05",
+      "TASTE-01",
+      "TASTE-02",
+      "TASTE-03",
+      "TASTE-04",
+      "CS-TASTE-001",
+      "CS-TASTE-005",
+      "CS-TASTE-003"
+    ],
+    "by_file": {
+      "Delivery.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-02",
+        "TASTE-03",
+        "TASTE-04",
+        "CS-TASTE-001",
+        "CS-TASTE-005"
+      ],
+      "Outbox.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-03",
+        "TASTE-04",
+        "CS-TASTE-001",
+        "CS-TASTE-005"
+      ],
+      "SampleWriter.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-04"
+      ],
+      "Subscription.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-03",
+        "TASTE-04",
+        "CS-TASTE-001",
+        "CS-TASTE-003",
+        "CS-TASTE-005"
+      ],
+      "Terminal.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "CS-TASTE-001"
+      ]
+    }
+  },
+  "status": "COMPLETED",
+  "findings": [
+    {
+      "file": "Delivery.cs",
+      "line": 19,
+      "severity": "high",
+      "category": "bug",
+      "title": "多播委托只返回末端任务，前序收件端未确认时记录就可能出队",
+      "evidence": "第 14–15 行将各端注册到同一委托，第 19 行只返回最后一个任务。让首端返回悬而未决的任务，末端立即成功，Outbox.cs 第 24–25 行就可移除队首并开始下一条。首端随后异步失败或取消也传不到调度器，只有同步抛出才会直接中止委托调用。验证首端未完成时末端尚未启动且同步仍在等待，首端失败后同步应报错，下轮应先重发同一条。",
+      "suggestion": "保存有序收件端列表，按配置顺序逐个传入本轮令牌并等待 AcceptAsync，失败或取消立即向外传播。",
+      "verification": {
+        "method": "code-trace",
+        "status": "confirmed",
+        "rationale": "多播 Send 按注册顺序调用，但只返回末端任务。首端返回未完成任务、末端立即成功时，DrainAsync 就会出队并继续，首端随后异步失败或取消无法传给调度器。同步抛错会中断调用，不能覆盖该异步场景。",
+        "verification_evidence": [
+          "Delivery.cs:9-19",
+          "Interfaces.cs:14-16",
+          "Outbox.cs:21-25",
+          "Terminal.cs:24-25"
+        ]
+      },
+      "source_tool": "codex",
+      "taste_ids": [
+        "TASTE-05",
+        "CS-TASTE-001",
+        "CS-TASTE-005"
+      ],
+      "sources": [
+        "codex"
+      ],
+      "observations": [
+        {
+          "file": "Delivery.cs",
+          "line": 19,
+          "severity": "high",
+          "category": "bug",
+          "title": "多播委托只返回末端任务，前序收件端未确认时记录就可能出队",
+          "evidence": "第 14–15 行将各端注册到同一委托，第 19 行只返回最后一个任务。让首端返回悬而未决的任务，末端立即成功，Outbox.cs 第 24–25 行就可移除队首并开始下一条。首端随后异步失败或取消也传不到调度器，只有同步抛出才会直接中止委托调用。验证首端未完成时末端尚未启动且同步仍在等待，首端失败后同步应报错，下轮应先重发同一条。",
+          "suggestion": "保存有序收件端列表，按配置顺序逐个传入本轮令牌并等待 AcceptAsync，失败或取消立即向外传播。",
+          "source_tool": "codex",
+          "taste_ids": [
+            "TASTE-05",
+            "CS-TASTE-001",
+            "CS-TASTE-005"
+          ]
+        }
+      ],
+      "rule_ids": [],
+      "candidate_indices": [
+        0
+      ]
+    },
+    {
+      "file": "Outbox.cs",
+      "line": 10,
+      "severity": "high",
+      "category": "bug",
+      "title": "同一条记录重试时重新生成编号，平台无法去重",
+      "evidence": "第 24 行每轮从保留的队首重新调用 ToPacket，第 10 行每次都生成新编号。用单个收件端模拟首次写入成功后响应丢失并抛错，第二轮同步会以不同编号再次写入同一样本。检查两次尝试的 RecordId 应相同且平台只留一条，再采一次相同值应有独立编号并新增一条。",
+      "suggestion": "在每次采样入队时生成一次 RecordId 并随队列记录保留，所有重试复用它。",
+      "verification": {
+        "method": "code-trace",
+        "status": "confirmed",
+        "rationale": "队列保存的 Reading 没有编号。单个收件端写入后响应丢失并报错，await 使出队语句跳过。下轮取到同一队首却再次调用 Guid.NewGuid()，同一收件端会按新编号接收重复记录。",
+        "verification_evidence": [
+          "Outbox.cs:8-10,15-25",
+          "Interfaces.cs:12",
+          "Delivery.cs:18-19"
+        ]
+      },
+      "source_tool": "codex",
+      "taste_ids": [
+        "TASTE-05",
+        "TASTE-03"
+      ],
+      "sources": [
+        "codex"
+      ],
+      "observations": [
+        {
+          "file": "Outbox.cs",
+          "line": 10,
+          "severity": "high",
+          "category": "bug",
+          "title": "同一条记录重试时重新生成编号，平台无法去重",
+          "evidence": "第 24 行每轮从保留的队首重新调用 ToPacket，第 10 行每次都生成新编号。用单个收件端模拟首次写入成功后响应丢失并抛错，第二轮同步会以不同编号再次写入同一样本。检查两次尝试的 RecordId 应相同且平台只留一条，再采一次相同值应有独立编号并新增一条。",
+          "suggestion": "在每次采样入队时生成一次 RecordId 并随队列记录保留，所有重试复用它。",
+          "source_tool": "codex",
+          "taste_ids": [
+            "TASTE-05",
+            "TASTE-03"
+          ]
+        }
+      ],
+      "rule_ids": [],
+      "candidate_indices": [
+        1
+      ]
+    },
+    {
+      "file": "SampleWriter.cs",
+      "line": 9,
+      "severity": "high",
+      "category": "bug",
+      "title": "直接保存驱动缓冲区视图会让后续采样覆盖待发内容",
+      "evidence": "第 9 行取消了入队前的复制。ReadOnlyMemory 只限制通过该视图写入，驱动仍可在回调结束后改写底层数组。用同一数组先推送字节 1，再改为 2 推送，随后同步，Outbox.cs 第 10 行会将两条记录都映射为内容 2。验证收件端按顺序收到 1、2。",
+      "suggestion": "在采样回调返回前通过 sample.ToArray() 为每条队列记录保存独立副本。",
+      "verification": {
+        "method": "code-trace",
+        "status": "confirmed",
+        "rationale": "Append 去掉 ToArray 后，Reading 和 Packet 都沿用驱动提供的只读视图。驱动可在回调返回后把同一数组的 1 改为 2 再推送。此后同步，两条记录都读到 2，收件端全程只读也会发生。",
+        "verification_evidence": [
+          "SampleWriter.cs:7-9",
+          "Outbox.cs:8-10,17,21-24",
+          "Interfaces.cs:9-12"
+        ]
+      },
+      "source_tool": "codex",
+      "taste_ids": [
+        "TASTE-05",
+        "TASTE-04"
+      ],
+      "sources": [
+        "codex"
+      ],
+      "observations": [
+        {
+          "file": "SampleWriter.cs",
+          "line": 9,
+          "severity": "high",
+          "category": "bug",
+          "title": "直接保存驱动缓冲区视图会让后续采样覆盖待发内容",
+          "evidence": "第 9 行取消了入队前的复制。ReadOnlyMemory 只限制通过该视图写入，驱动仍可在回调结束后改写底层数组。用同一数组先推送字节 1，再改为 2 推送，随后同步，Outbox.cs 第 10 行会将两条记录都映射为内容 2。验证收件端按顺序收到 1、2。",
+          "suggestion": "在采样回调返回前通过 sample.ToArray() 为每条队列记录保存独立副本。",
+          "source_tool": "codex",
+          "taste_ids": [
+            "TASTE-05",
+            "TASTE-04"
+          ]
+        }
+      ],
+      "rule_ids": [],
+      "candidate_indices": [
+        2
+      ]
+    },
+    {
+      "file": "Subscription.cs",
+      "line": 12,
+      "severity": "high",
+      "category": "bug",
+      "title": "订阅与解绑使用不同委托，重连后旧会话仍会采样",
+      "evidence": "第 12 行订阅的是以 handler 为目标的 Invoke 方法，第 13 行移除的是 Terminal.cs 第 21 行传入的原始委托，两者目标和方法不同。第 16 行即使只释放一次也无法移除旧订阅。连接 A 后关闭两次，复用同一驱动连接 B 再推送一次并同步，应仅收到 B 的一条记录，当前旧写入器还会向共享队列追加一条标为 A 的记录。",
+      "suggestion": "直接用 probe.Sample += handler 订阅，与现有解绑使用同一委托，保留重复关闭保护。",
+      "verification": {
+        "method": "code-trace",
+        "status": "confirmed",
+        "rationale": "普通事件订阅绑定到 handler 对象的 Invoke，移除时却使用绑定到闭包的原始 Lambda，目标和方法均不匹配。Exchange 只保证解绑尝试一次。关闭 A 后复用同一驱动连接 B，一次采样仍会让两位写入器向终端共享队列分别写入 A 和 B。",
+        "verification_evidence": [
+          "Subscription.cs:10-16",
+          "Terminal.cs:10,18-25",
+          "Interfaces.cs:7-10",
+          "SampleWriter.cs:5-9"
+        ]
+      },
+      "source_tool": "codex",
+      "taste_ids": [
+        "TASTE-03",
+        "CS-TASTE-001",
+        "CS-TASTE-003"
+      ],
+      "sources": [
+        "codex"
+      ],
+      "observations": [
+        {
+          "file": "Subscription.cs",
+          "line": 12,
+          "severity": "high",
+          "category": "bug",
+          "title": "订阅与解绑使用不同委托，重连后旧会话仍会采样",
+          "evidence": "第 12 行订阅的是以 handler 为目标的 Invoke 方法，第 13 行移除的是 Terminal.cs 第 21 行传入的原始委托，两者目标和方法不同。第 16 行即使只释放一次也无法移除旧订阅。连接 A 后关闭两次，复用同一驱动连接 B 再推送一次并同步，应仅收到 B 的一条记录，当前旧写入器还会向共享队列追加一条标为 A 的记录。",
+          "suggestion": "直接用 probe.Sample += handler 订阅，与现有解绑使用同一委托，保留重复关闭保护。",
+          "source_tool": "codex",
+          "taste_ids": [
+            "TASTE-03",
+            "CS-TASTE-001",
+            "CS-TASTE-003"
+          ]
+        }
+      ],
+      "rule_ids": [],
+      "candidate_indices": [
+        3
+      ]
+    }
+  ]
+}

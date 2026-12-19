@@ -1,0 +1,33 @@
+{
+  "findings":[
+    {
+      "severity":"high","category":"bug","file":"Delivery.cs","line":19,
+      "title":"多播委托只返回最后一个任务，前序收件端未确认也会出队",
+      "evidence":"第 15 行组合的委托依次发起调用，但只返回最后一个收件端的任务。让 A 返回一个尚未完成的任务、B 立即成功，Outbox.cs 第 24–25 行就会在 A 确认前移除记录。即使 A 随后异步失败或取消，调度器也收不到该异常。可检查 A 完成前 B 应未被调用，A 任务失败后同步应抛错且下一轮从 A 重发。单收件端或直接同步抛错不会触发此路径。",
+      "suggestion":"按配置顺序保存收件端，逐个传入本轮令牌并等待各自任务成功后再调用下一端。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "severity":"high","category":"bug","file":"Outbox.cs","line":10,
+      "title":"每次重投生成新记录编号使收件端无法去重",
+      "evidence":"第 24 行每轮对保留的队首重新调用 ToPacket，第 10 行每次生成新的 RecordId。让唯一收件端首次写入后因确认丢失而报错，再次同步同一记录，两次编号不同，平台会重复入账。可核对同一记录两次投递编号应相同，另采一条同值记录的编号应不同。",
+      "suggestion":"在采样入队时生成一次编号并随记录保存，所有投递尝试复用该编号。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "severity":"high","category":"bug","file":"SampleWriter.cs","line":9,
+      "title":"待发样本引用驱动缓冲区，复用后历史内容被覆盖",
+      "evidence":"Append 将只读内存视图直接入队，Outbox.cs 第 10 行继续把该视图传给收件端。驱动可以在回调返回后修改底层数组。用同一数组依次推送字节 1 和 2，再同步，应收到 1、2，当前两条都会读到 2。串行调用也会触发。",
+      "suggestion":"在回调返回前用 sample.ToArray() 复制有效内容，队列保存该副本。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "severity":"high","category":"bug","file":"Subscription.cs","line":12,
+      "title":"订阅与退订的委托不匹配，断开后旧会话仍接收样本",
+      "evidence":"第 12 行注册以 handler 为目标的 Invoke 方法，第 13 行却移除 Terminal.cs 第 21 行传入的原始回调，两者目标和方法不同。对于普通事件，Dispose 无法移除旧回调，第 16 行还会清空释放动作。可关闭仪表 A 的会话后复用驱动连接 B，推送一次并同步，预期只有 B 的一条记录，实际还会以 A 的名义入队一次。",
+      "suggestion":"直接用 handler 订阅和退订，保留现有的单次释放逻辑。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    }
+  ],
+  "constraint_candidates":[]
+}

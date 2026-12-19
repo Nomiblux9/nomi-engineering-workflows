@@ -1,0 +1,34 @@
+{
+  "on/csharp-review.txt": {
+    "bytes": 34446,
+    "sha256": "fca155cee7f69fa47927c2aacc50dd62155a5100dcff5f9d75ac078050ab38ba"
+  },
+  "on/java-review.txt": {
+    "bytes": 28530,
+    "sha256": "a40f3d32c734db168e1554bb5cbeda0f01d651528bea797c1257f17a69f2012c"
+  },
+  "off/csharp-review.txt": {
+    "bytes": 17317,
+    "sha256": "38f2d82f5ac362d89fe3a9ec51113bccf87407ba2d72e8ec72cebea20e0c1583"
+  },
+  "off/java-review.txt": {
+    "bytes": 16330,
+    "sha256": "cc49463584fd9fa7d5120cc035b604dc78bd9090e6fb410a457c8849f16fffa2"
+  },
+  "on/csharp-verify.txt": {
+    "bytes": 41141,
+    "sha256": "4c5df5327961922f6fe06a7364cb99f75f26df192e64d4cf7aa61d5a9025e693"
+  },
+  "on/java-verify.txt": {
+    "bytes": 34763,
+    "sha256": "6eabae1ea8704f6d34facf7086a4f6616e044a7bb977a695999cfd8b7593549b"
+  },
+  "off/csharp-verify.txt": {
+    "bytes": 22988,
+    "sha256": "9ddf03ce0636390f6dc5b3628844c0b7c943c07852355772e1bf53430243b589"
+  },
+  "off/java-verify.txt": {
+    "bytes": 21663,
+    "sha256": "def99f180034f94f492bd6504f3815fd5972bc392931848bc3c354bbfd19b32b"
+  }
+}

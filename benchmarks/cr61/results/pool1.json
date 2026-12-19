@@ -1,0 +1,298 @@
+{
+  "0": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 107,
+    "title": "首次读取前穷尽所有输入流",
+    "evidence": "即使上限为 1，AddRange 也会先获取所有枚举器。令外层序列无限重复一个非空流，首次请求永远无法得到元素且列表不断增长。",
+    "suggestion": "按可用并发名额按需获取输入枚举器，退出时释放外层枚举器。"
+  },
+  "1": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 158,
+    "title": "等待整批任务清空会使后续流永久得不到空闲槽位",
+    "evidence": "并发上限为 2，首流等待信号，第二流异步返回 false，第三流首次读取时发送信号。第二流退出后仍在内层循环等待首流，第三流无法启动，合并挂起。",
+    "suggestion": "每处理一个完成任务就返回外层循环补充空位。"
+  },
+  "2": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 86,
+    "title": "非正并发参数与公开的串行语义冲突",
+    "evidence": "文档约定 1 及以下禁用并发，传入 0 或负值却在调用时直接抛出 ArgumentOutOfRangeException，无法顺序消费。",
+    "suggestion": "将小于 1 的并发上限归一为 1。"
+  },
+  "3": {
+    "case": "j3",
+    "file": "tariffs/Pricing.java",
+    "line": 16,
+    "title": "按 UTC 日期缓存会跨站点当地午夜复用旧费率",
+    "evidence": "上海同站点在同一 UTC 日 15:59 和 16:01 各读一单位，当地已跨日。两日费率分别为 1 和 2，lookup 依赖当地日但缓存键相同，按时间顺序结算得到 2 而非 3。",
+    "suggestion": "以站点和已计算的 LocalDate day 为缓存键，按键查询费率。"
+  },
+  "4": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 202,
+    "title": "清空待读任务后再次调用 WhenAny 导致清理失败",
+    "evidence": "首流等待可取消读取，次流同步产出后消费者退出。即使首流及时响应取消，循环移除最后一个任务后仍对空列表调用 WhenAny，抛出 ArgumentException 并跳过所有剩余释放。可检查退出无异常且两流都已释放，异步读取失败时也应保留原异常。",
+    "suggestion": "每轮先检查 Count > 0，再等待并移除完成任务。"
+  },
+  "5": {
+    "case": "c3",
+    "file": "Api/Export.cs",
+    "line": 12,
+    "title": "延迟解析路由导致已签发导出单读取新分片",
+    "evidence": "Select 直到 Run 枚举时才查询活动路由。先为租户签发导出单，再发布不同代次的新分片，最后枚举原单，将读到新分片而非签发时的旧分片，无需并发发布即可复现。",
+    "suggestion": "在 Begin 返回前对解析后的路由调用 ToArray，存储仍按需打开。"
+  },
+  "6": {
+    "case": "c3",
+    "file": "Api/Export.cs",
+    "line": 12,
+    "title": "延迟解析路由导致已签发的导出单读取新分片",
+    "evidence": "Select 直到 Run 枚举时才调用 Resolve。对已登记租户调用 Begin 后、首次枚举前发布同名租户的新分片，旧单会导出新分片记录，原实现仍读取旧分片。",
+    "suggestion": "在 Begin 内恢复路由数组物化，保留存储按需打开。"
+  },
+  "7": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 121,
+    "title": "异步释放未计入并发上限",
+    "evidence": "上限为 1，首流同步结束但 DisposeAsync 等待信号，任务被加入单独列表后仍会启动第二流的异步读取。暂停释放并记录同时在途的操作即可观察到两个。",
+    "suggestion": "释放完成前继续占用并发名额，或直接等待释放。"
+  },
+  "8": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 86,
+    "title": "非正并发值与公开串行语义冲突",
+    "evidence": "参数说明承诺 1 及以下禁用并发，但对两个单项流调用 Merge(0) 或 Merge(-1) 会立即抛异常，无法按序消费。",
+    "suggestion": "把小于 1 的上限归一到 1。"
+  },
+  "9": {
+    "case": "c2",
+    "file": "MoreLinq/Unfold.cs",
+    "line": 74,
+    "title": "Unfold 重复枚举时沿用上次的终止状态",
+    "evidence": "局部迭代器直接改写捕获的 state，原私有迭代器为每次枚举保留独立参数。对同一个 Unfold(0, x=>x, x=>x<2, x=>x+1, x=>x) 连续两次 ToArray，首次得到 [0,1] 后 state 已为 2，第二次得到空数组。",
+    "suggestion": "在局部迭代器内用初始 state 初始化 current，只读写 current 推进序列。"
+  },
+  "10": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 227,
+    "title": "一个枚举器释放失败会跳过其余清理",
+    "evidence": "首流同步交付后退出，令其 DisposeAsync 返回已失败的 ValueTask，await 当场抛出，次流未被释放，先前启动的释放任务也不会被等待。可检查次流的释放标志。",
+    "suggestion": "逐个收集同步及异步释放异常，完成全部清理后再传播。"
+  },
+  "11": {
+    "case": "j1",
+    "file": "src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java",
+    "line": 145,
+    "title": "设置字符集时覆盖已有编码策略",
+    "evidence": "先传入配置了 REPLACE 且替换字节为 ! 的 US_ASCII 编码器，再调用 setCharset(US_ASCII) 并写入 é。旧版保留匹配的编码器并输出 !，新版无条件创建默认 REPORT 编码器，经 getEncoder 传给 OutputStreamWriter 后抛出编码异常。先 setCharsetEncoder(null) 再设置 ASCII 也失去原 Charset 构造路径的替换行为。",
+    "suggestion": "字符集匹配时保留显式编码器，未配置或不匹配时清空编码器并让 getEncoder 回退到 Charset。"
+  },
+  "12": {
+    "case": "j1",
+    "file": "src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java",
+    "line": 145,
+    "title": "设置相同字符集会丢弃自定义编码策略",
+    "evidence": "先设置对不可映射字符使用 IGNORE 的 US_ASCII 编码器，再 setCharset(US_ASCII)，旧实现保留匹配的编码器，新实现无条件重建为 REPORT。写入 A中B 并关闭，原文件为 AB，现会抛出 UnmappableCharacterException。显式清空编码器后再设字符集也从 Charset 的替换策略变成 REPORT。",
+    "suggestion": "仅在已有编码器与新字符集冲突时清除它，保留匹配的编码器及空值回退路径。"
+  },
+  "13": {
+    "case": "c3",
+    "file": "Storage/BucketReader.cs",
+    "line": 20,
+    "title": "预读覆盖当前行尚未解码的键",
+    "evidence": "Parse 只复制代次，键委托仍引用 BlockCursor 复用的 block。Advance 发起后 Current 已失效。用 MemoryStream 同步读入两块 (1,A)、(2,B)，筛选代次 1 时 Materialize 读到 B，导致输出 (1,B) 而非 (1,A)。",
+    "suggestion": "在调用下一次 Advance 前完成 row.Materialize()。"
+  },
+  "14": {
+    "case": "c2",
+    "file": "MoreLinq/Unfold.cs",
+    "line": 74,
+    "title": "重复枚举 Unfold 会沿用上次终态",
+    "evidence": "局部迭代器改写捕获的外层 state，原实现每个枚举器有独立参数。对 Unfold(0,x=>x,x=>x<2,x=>x+1,x=>x) 同一结果连续枚举两次，第一次得到 [0,1]，第二次从 2 开始直接结束。",
+    "suggestion": "在局部迭代器内初始化 current = state，仅读写 current。"
+  },
+  "15": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 202,
+    "title": "清理时对空列表调用 WhenAny，掩盖原异常并跳过释放",
+    "evidence": "合并一个等待取消的流和一个同步产出元素的流，取首项后退出。即使前者立即响应取消，删除最后一个任务后循环仍对空列表调用 WhenAny，抛出 ArgumentException，跳过后续释放。异步读取失败时也会覆盖原异常。",
+    "suggestion": "每次调用 WhenAny 前检查待处理任务数量，耗尽后继续清理。"
+  },
+  "16": {
+    "case": "j3",
+    "file": "tariffs/Pricing.java",
+    "line": 16,
+    "title": "按 UTC 日缓存费率会跨站点当地午夜复用旧价",
+    "evidence": "上海同站点在 2026-01-01T15:59Z 和 16:01Z 的读数跨当地午夜但缓存键相同。两天单价分别为 1 和 2，各读一单位，顺序结算得到 2.00，反序得到 4.00，原实现应为 3.00。",
+    "suggestion": "缓存键使用站点和已计算的当地 LocalDate，按同一键查询费率。"
+  },
+  "17": {
+    "case": "j3",
+    "file": "api/Settlement.java",
+    "line": 12,
+    "title": "分批预览舍入使账单金额取决于分批方式",
+    "evidence": "preview 构造 Receipt 时先按分四舍五入，Journal 只能累加已舍入金额。同户两条各 0.005 的读数分两批结算得到 0.02，合批及原实现均为 0.01。",
+    "suggestion": "改用 batch.totals(rows) 向 Journal 传递精确金额，在 close 时统一构造 Receipt，保留原预览接口。"
+  },
+  "18": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 227,
+    "title": "一个释放失败会中断其余枚举器的清理",
+    "evidence": "两个流均无挂起读取，首流产值后消费者退出，首流 DisposeAsync 返回已失败的 ValueTask。直接 await 会跳出 finally，第二流不会释放。可检查第二流的释放计数。",
+    "suggestion": "逐个捕获同步及异步释放异常，等待全部清理后统一传播。"
+  },
+  "19": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 121,
+    "title": "异步释放不计入并发上限",
+    "evidence": "上限为 1，首流同步结束但 DisposeAsync 等待信号，第二流仍会启动读取。用计数器可观察到两个异步操作同时在途，违背串行约定。",
+    "suggestion": "释放完成后再复用该并发槽位。"
+  },
+  "20": {
+    "case": "c3",
+    "file": "Api/Export.cs",
+    "line": 12,
+    "title": "延迟解析路由使已签发的导出单读到新分片",
+    "evidence": "去掉 ToArray 后，Run 枚举时才 Resolve。发布含 A 的旧分片后调用 Begin，待返回后发布含 B 的同租户新分片，再消费旧单，会得到 B 而非 A，无需并发发布。",
+    "suggestion": "在 Begin 返回前将解析后的路由物化为数组。"
+  },
+  "21": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 154,
+    "title": "持续同步产值的流独占调度",
+    "evidence": "并发上限为 2，首流无限同步返回 true，第二流只产一项。每次恢复枚举都继续读取首流，第二流的 MoveNextAsync 从未调用。可用计数器检查连续取多项后的调用记录。",
+    "suggestion": "同步读取一次后轮转就绪枚举器，并处理已完成的异步读取。"
+  },
+  "22": {
+    "case": "j3",
+    "file": "tariffs/Pricing.java",
+    "line": 16,
+    "title": "按 UTC 日期缓存会跨站点当地午夜复用错误费率",
+    "evidence": "上海同一站点 UTC 1 月 1 日 15:30 和 16:30 的读数对应当地相邻两天，却共享缓存键。两天单价分别为 1 和 2、各用 1 单位，顺序输入得到 2，逆序得到 4，正确金额为 3。",
+    "suggestion": "将缓存键改为站点和 meter.day 返回的 LocalDate，并以同一键查询费率。"
+  },
+  "23": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 121,
+    "title": "异步释放未计入并发限制",
+    "evidence": "设置上限为 1，首个流同步结束但 DisposeAsync 等待信号。释放任务仅加入列表，随后第二个流已开始读取，违反禁用并发的约定。可记录第二次读取时首个释放任务是否完成。",
+    "suggestion": "释放完成后才归还并发名额。"
+  },
+  "24": {
+    "case": "c3",
+    "file": "Storage/BucketReader.cs",
+    "line": 20,
+    "title": "预读覆盖尚未解码的当前记录键",
+    "evidence": "Parse 只复制代次，键委托仍引用 BlockCursor 的共用块。Advance 可同步覆盖该块，随后 Materialize 将下一条键配给当前代次。用 MemoryStream 顺序提供 [1,A] 和 [2,B]，导出代次 1 将得到 B 而非 A。",
+    "suggestion": "先执行 Materialize，再发起下一次 Advance。"
+  },
+  "25": {
+    "case": "c2",
+    "file": "MoreLinq/Unfold.cs",
+    "line": 74,
+    "title": "重复枚举 Unfold 会沿用上次的状态",
+    "evidence": "局部迭代器写回捕获的外层 state，所有枚举器共享进度。对 Unfold(0,x=>x,x=>x<2,x=>x+1,x=>x) 的同一返回值连续调用两次 ToArray，第一次得到 [0,1]，第二次从 2 开始得到空数组。原迭代器参数会在每次枚举时重置。",
+    "suggestion": "在局部迭代器内以 state 初始化 current，仅用 current 生成并更新状态。"
+  },
+  "26": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 202,
+    "title": "清理完最后一个读取任务后仍向 WhenAny 传空列表",
+    "evidence": "合并一个等待取消的流和一个立即产值的流，取首项后退出。即便前者及时取消，循环移除最后一个任务后仍调用 WhenAny，抛出 ArgumentException，跳过剩余枚举器释放，也会覆盖异步读取的原始异常。",
+    "suggestion": "每轮先检查列表非空，再等待并移除完成任务，妥善观察任务异常。"
+  },
+  "27": {
+    "case": "c3",
+    "file": "Storage/BucketReader.cs",
+    "line": 20,
+    "title": "预读覆盖尚未解码的当前记录键",
+    "evidence": "Parse 立即读取代次，但键到 Materialize 时才从原内存解码。BlockCursor 复用同一缓冲区，发起 Advance 即使旧视图失效。使用同步完成读取的 MemoryStream，依次提供代次 1 键 A、代次 2 键 B，导出代次 1 会得到 B。",
+    "suggestion": "先完成 row.Materialize() 再发起下一次 Advance。"
+  },
+  "28": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 158,
+    "title": "等待整个批次结束会阻塞后续可用流",
+    "evidence": "上限为 2 时，A 等待 C 发信号，B 异步结束。移除 B 后仍在内层等待 A，无法启动 C。用 C 首次读取即发信号的三流测试可观察超时。",
+    "suggestion": "每结束一个流就返回外层循环补足空位。"
+  },
+  "29": {
+    "case": "j1",
+    "file": "src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java",
+    "line": 145,
+    "title": "设置相同字符集会丢失自定义编码器策略",
+    "evidence": "先用 setCharsetEncoder 指定遇到不可映射字符时替换为 ! 的 US_ASCII 编码器，再 setCharset(US_ASCII)。原实现保留匹配的编码器，写入 é 得到 !。现在无条件新建编码器，OutputStreamWriter 使用默认 REPORT 策略，写入会抛出 UnmappableCharacterException。清空编码器后再设字符集也从 Charset 的替换行为变成报错。",
+    "suggestion": "保留字符集匹配的显式编码器；无编码器或不匹配时清空字段，让 getEncoder 回退到 Charset。"
+  },
+  "30": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 154,
+    "title": "同步连续产出的流会独占合并过程",
+    "evidence": "在并发上限为 2 时让首个流无限同步产出，第二个流只返回一个值。每次恢复枚举都再次读取首个流，第二个流的 MoveNextAsync 始终不会调用。异步完成后的连续读取也有相同行为。",
+    "suggestion": "每次产出后将该流排回就绪队列尾部，轮转处理其他流。"
+  },
+  "31": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 86,
+    "title": "非正并发参数与公开的串行约定冲突",
+    "evidence": "参数说明承诺 1 及以下禁用并发，调用 Merge(sources, 0) 却立即抛出 ArgumentOutOfRangeException，无法串行读取。",
+    "suggestion": "将小于 1 的值归一为 1。"
+  },
+  "32": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 227,
+    "title": "单个释放失败会中断其余枚举器清理",
+    "evidence": "两个流同步可读，取首项后退出，令首个 DisposeAsync 返回已失败的 ValueTask。直接 await 会跳出 finally，第二个枚举器没有收到释放调用。同步抛出普通异常也有同样后果。",
+    "suggestion": "逐个收集同步和异步释放异常，完成所有释放后再传播。"
+  },
+  "33": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 158,
+    "title": "一个流结束后空闲并发名额无法用于后续流",
+    "evidence": "并发上限为 2，让 A 等待 C 发出的信号，B 异步返回 false，C 在首次读取时发信号。B 退出后内层循环仍等待 A，无法回到外层启动 C，合并永久停滞。",
+    "suggestion": "每处理一个完成任务后返回外层补足空闲名额。"
+  },
+  "34": {
+    "case": "c1",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 154,
+    "title": "同步连续产出的流会独占合并结果",
+    "evidence": "上限为 2，首流每次同步返回下一项且无限，次流只有一个标记。内层循环永远读取首流，次流连首次读取都不会发生。可在消费多项时检查标记仍未交付。",
+    "suggestion": "按轮次调度同步就绪的流，每次交付后给其他流读取机会。"
+  },
+  "35": {
+    "case": "j3",
+    "file": "api/Settlement.java",
+    "line": 12,
+    "title": "按批舍入使应收金额随分批方式变化",
+    "evidence": "preview 创建 Receipt 时已四舍五入到分，Journal 无法恢复精度。同户两条用量均为 1、费率均为 0.005 的读数，分两批结算得到 0.02，合批及旧版均为 0.01。",
+    "suggestion": "将 batch.totals(rows) 的未舍入金额传给 Journal 汇总，仅在 close 时创建账单 Receipt，保留预览接口。"
+  },
+  "36": {
+    "case": "j3",
+    "file": "api/Settlement.java",
+    "line": 12,
+    "title": "分批预览舍入改变整期应收",
+    "evidence": "preview 构造 Receipt 时已四舍五入到分，Journal 累加时精度已丢失。同户两条各 0.005 的费用拆成两批得到 0.02，合批及原实现均为 0.01。",
+    "suggestion": "让 Journal 合并 batch.totals 返回的精确金额，仅在 close 创建 Receipt，保持预览接口不变。"
+  }
+}

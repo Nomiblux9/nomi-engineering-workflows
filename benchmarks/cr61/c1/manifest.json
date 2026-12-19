@@ -1,0 +1,8 @@
+{
+  "repo": "morelinq",
+  "parent": "b7117086d3fa98c619cfc93477ed2659c1fcf418",
+  "commit": "1ef37538427c824b684c13404f748dbb8762af27",
+  "fix": "5bf0bbcd4277a852be5f6974c7dd5ca4973f7c6b",
+  "paths": ["MoreLinq/Experimental/Async/ExperimentalEnumerable.cs", "MoreLinq/Experimental/Async/Merge.cs"],
+  "context": "实验性 LINQ 扩展新增异步流合并操作，提供默认和指定并发上限的重载。本次只审查启用异步流支持时的操作符实现。"
+}

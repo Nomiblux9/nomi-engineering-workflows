@@ -1,6 +1,6 @@
 schema: 1
 name: code-review
-version: 1.0.0
+version: 1.2.0
 description: Evidence-first local Code Review workflow. The orchestration layer is pstack-inspired methodology encoded in steps and policy; tools below are deterministic or advisory.
 
 inputs:
@@ -33,14 +33,6 @@ steps:
     optional: true
     title: Independent semantic review by an agent adapter
 
-  - id: verify_findings
-    type: agent
-    prompt: steps/04-verify.md
-    response_schema: schemas/verification.schema.json
-    output: verification.json
-    optional: true
-    title: Verify advisory findings against code and evidence
-
   - id: ocr_review
     type: review_instrument
     instrument: ocr
@@ -52,6 +44,19 @@ steps:
     instrument: openqodex
     optional: true
     title: Optional advisory review by OpenQodeX
+
+  - id: merge_findings
+    type: script
+    run: merge_findings
+    title: Group advisory candidates and retain source evidence
+
+  - id: verify_findings
+    type: agent
+    prompt: steps/04-verify.md
+    response_schema: schemas/verification.schema.json
+    output: verification.json
+    optional: true
+    title: Independently check the contract, changed behavior and counterexamples
 
   - id: filter_findings
     type: script

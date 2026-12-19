@@ -1,0 +1,8 @@
+[
+  {
+    "id": "C1a",
+    "file": "MoreLinq/Experimental/Async/Merge.cs",
+    "line": 202,
+    "cause": "提前停止合并且仍有待读任务时，finally 只在循环前判断非空。移除最后一项后又对空列表调用 Task.WhenAny，抛出 ArgumentException，后续枚举器释放被跳过。异步读取失败时也可因此掩盖原异常。接受定位到第 200–206 行的判空、等待或移除逻辑。"
+  }
+]

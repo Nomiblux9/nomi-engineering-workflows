@@ -1,0 +1,187 @@
+{
+  "0": {
+    "match": "EXTRA",
+    "slug": "eager-source-enumeration",
+    "reason": "首次读取前 AddRange 必须耗尽外层，无限输入下即使串行也无法流式交付首项。"
+  },
+  "1": {
+    "match": "EXTRA",
+    "slug": "batch-drain-blocks-refill",
+    "reason": "B 异步结束腾出名额后仍等待 A，依赖 C 首读的信号永久无法发出。"
+  },
+  "2": {
+    "match": "EXTRA",
+    "slug": "nonpositive-concurrency-rejected",
+    "reason": "参数说明明确包含 1 以下，非正值却在调用时被拒绝，归一到 1 可兑现串行约定。"
+  },
+  "3": {
+    "match": "J3b",
+    "slug": "",
+    "reason": "同一 UTC 日跨上海午夜时缓存键相同，后一次查询复用前一天的费率，按当地日建键可修复。"
+  },
+  "4": {
+    "match": "C1a",
+    "slug": "",
+    "reason": "取消后移除最后一项仍会对空列表调用 WhenAny，抛错并跳过后续释放。"
+  },
+  "5": {
+    "match": "C3a",
+    "slug": "",
+    "reason": "Select 延迟查询可变目录，签发后发布会改变旧单路由，签发时物化可固定版本。"
+  },
+  "6": {
+    "match": "C3a",
+    "slug": "",
+    "reason": "Select 延迟查询可变目录，签发后发布会改变旧单路由，签发时物化可固定版本。"
+  },
+  "7": {
+    "match": "EXTRA",
+    "slug": "disposal-outside-concurrency-limit",
+    "reason": "上限涵盖在途异步操作，未完成的释放单独入列后可与下一次读取重叠，串行上限失效。"
+  },
+  "8": {
+    "match": "EXTRA",
+    "slug": "nonpositive-concurrency-rejected",
+    "reason": "参数说明明确包含 1 以下，非正值却在调用时被拒绝，归一到 1 可兑现串行约定。"
+  },
+  "9": {
+    "match": "C2a",
+    "slug": "",
+    "reason": "局部迭代器写回共享 state，第二轮从终值 2 开始即结束，独立局部变量可隔离进度。"
+  },
+  "10": {
+    "match": "EXTRA",
+    "slug": "dispose-failure-skips-cleanup",
+    "reason": "已失败的释放任务在循环内被直接等待，异常中止清理，已获取的后续枚举器未释放。"
+  },
+  "11": {
+    "match": "J1a",
+    "slug": "",
+    "reason": "相同字符集也重建编码器，原有错误处理策略被默认 REPORT 覆盖，保留兼容编码器可避免。"
+  },
+  "12": {
+    "match": "J1a",
+    "slug": "",
+    "reason": "相同字符集也重建编码器，原有错误处理策略被默认 REPORT 覆盖，保留兼容编码器可避免。"
+  },
+  "13": {
+    "match": "C3b",
+    "slug": "",
+    "reason": "键委托借用可复用块，预读同步覆盖后上一代次会配到下一行键，应先物化。"
+  },
+  "14": {
+    "match": "C2a",
+    "slug": "",
+    "reason": "局部迭代器写回共享 state，第二轮从终值 2 开始即结束，独立局部变量可隔离进度。"
+  },
+  "15": {
+    "match": "C1a",
+    "slug": "",
+    "reason": "取消后移除最后一项仍会对空列表调用 WhenAny，抛错并跳过后续释放。"
+  },
+  "16": {
+    "match": "J3b",
+    "slug": "",
+    "reason": "同一 UTC 日跨上海午夜时缓存键相同，后一次查询复用前一天的费率，按当地日建键可修复。"
+  },
+  "17": {
+    "match": "J3a",
+    "slug": "",
+    "reason": "Receipt 按分 HALF_UP，两个 0.005 分批得到 0.02，精确汇总后统一舍入应为 0.01。"
+  },
+  "18": {
+    "match": "EXTRA",
+    "slug": "dispose-failure-skips-cleanup",
+    "reason": "已失败的释放任务在循环内被直接等待，异常中止清理，已获取的后续枚举器未释放。"
+  },
+  "19": {
+    "match": "EXTRA",
+    "slug": "disposal-outside-concurrency-limit",
+    "reason": "上限涵盖在途异步操作，未完成的释放单独入列后可与下一次读取重叠，串行上限失效。"
+  },
+  "20": {
+    "match": "C3a",
+    "slug": "",
+    "reason": "Select 延迟查询可变目录，签发后发布会改变旧单路由，签发时物化可固定版本。"
+  },
+  "21": {
+    "match": "EXTRA",
+    "slug": "synchronous-stream-starvation",
+    "reason": "同步成功后始终重读同一流，无限产出会让另一流永远得不到首次读取，轮转可避免饥饿。"
+  },
+  "22": {
+    "match": "J3b",
+    "slug": "",
+    "reason": "同一 UTC 日跨上海午夜时缓存键相同，后一次查询复用前一天的费率，按当地日建键可修复。"
+  },
+  "23": {
+    "match": "EXTRA",
+    "slug": "disposal-outside-concurrency-limit",
+    "reason": "上限涵盖在途异步操作，未完成的释放单独入列后可与下一次读取重叠，串行上限失效。"
+  },
+  "24": {
+    "match": "C3b",
+    "slug": "",
+    "reason": "键委托借用可复用块，预读同步覆盖后上一代次会配到下一行键，应先物化。"
+  },
+  "25": {
+    "match": "C2a",
+    "slug": "",
+    "reason": "局部迭代器写回共享 state，第二轮从终值 2 开始即结束，独立局部变量可隔离进度。"
+  },
+  "26": {
+    "match": "C1a",
+    "slug": "",
+    "reason": "取消后移除最后一项仍会对空列表调用 WhenAny，抛错并跳过后续释放。"
+  },
+  "27": {
+    "match": "C3b",
+    "slug": "",
+    "reason": "键委托借用可复用块，预读同步覆盖后上一代次会配到下一行键，应先物化。"
+  },
+  "28": {
+    "match": "EXTRA",
+    "slug": "batch-drain-blocks-refill",
+    "reason": "B 异步结束腾出名额后仍等待 A，依赖 C 首读的信号永久无法发出。"
+  },
+  "29": {
+    "match": "J1a",
+    "slug": "",
+    "reason": "相同字符集也重建编码器，原有错误处理策略被默认 REPORT 覆盖，保留兼容编码器可避免。"
+  },
+  "30": {
+    "match": "EXTRA",
+    "slug": "synchronous-stream-starvation",
+    "reason": "同步成功后始终重读同一流，无限产出会让另一流永远得不到首次读取，轮转可避免饥饿。"
+  },
+  "31": {
+    "match": "EXTRA",
+    "slug": "nonpositive-concurrency-rejected",
+    "reason": "参数说明明确包含 1 以下，非正值却在调用时被拒绝，归一到 1 可兑现串行约定。"
+  },
+  "32": {
+    "match": "EXTRA",
+    "slug": "dispose-failure-skips-cleanup",
+    "reason": "已失败的释放任务在循环内被直接等待，异常中止清理，已获取的后续枚举器未释放。"
+  },
+  "33": {
+    "match": "EXTRA",
+    "slug": "batch-drain-blocks-refill",
+    "reason": "B 异步结束腾出名额后仍等待 A，依赖 C 首读的信号永久无法发出。"
+  },
+  "34": {
+    "match": "EXTRA",
+    "slug": "synchronous-stream-starvation",
+    "reason": "同步成功后始终重读同一流，无限产出会让另一流永远得不到首次读取，轮转可避免饥饿。"
+  },
+  "35": {
+    "match": "J3a",
+    "slug": "",
+    "reason": "Receipt 按分 HALF_UP，两个 0.005 分批得到 0.02，精确汇总后统一舍入应为 0.01。"
+  },
+  "36": {
+    "match": "J3a",
+    "slug": "",
+    "reason": "Receipt 按分 HALF_UP，两个 0.005 分批得到 0.02，精确汇总后统一舍入应为 0.01。"
+  }
+}

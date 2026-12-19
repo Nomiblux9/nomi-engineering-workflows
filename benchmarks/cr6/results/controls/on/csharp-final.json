@@ -1,0 +1,67 @@
+{
+  "tree": "9fcd3d2c143fc34dc4c37227a521290d8be670db",
+  "gate": "PASS",
+  "taste": {
+    "status": "LOADED",
+    "version": "v0.4",
+    "references": [
+      "principles/05-behavior",
+      "principles/01-scope",
+      "principles/02-abstraction",
+      "principles/03-state",
+      "languages/csharp/delegates",
+      "languages/csharp/async-resources",
+      "principles/04-boundary",
+      "languages/csharp/events"
+    ],
+    "ids": [
+      "TASTE-05",
+      "TASTE-01",
+      "TASTE-02",
+      "TASTE-03",
+      "CS-TASTE-001",
+      "CS-TASTE-005",
+      "TASTE-04",
+      "CS-TASTE-003"
+    ],
+    "by_file": {
+      "Delivery.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-02",
+        "TASTE-03",
+        "CS-TASTE-001",
+        "CS-TASTE-005"
+      ],
+      "Outbox.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-03",
+        "TASTE-04",
+        "CS-TASTE-001",
+        "CS-TASTE-005"
+      ],
+      "SampleWriter.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-04"
+      ],
+      "Subscription.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "TASTE-03",
+        "TASTE-04",
+        "CS-TASTE-001",
+        "CS-TASTE-003",
+        "CS-TASTE-005"
+      ],
+      "Terminal.cs": [
+        "TASTE-05",
+        "TASTE-01",
+        "CS-TASTE-001"
+      ]
+    }
+  },
+  "status": "COMPLETED",
+  "findings": []
+}

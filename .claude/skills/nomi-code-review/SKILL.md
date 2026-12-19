@@ -52,8 +52,12 @@ If the runner is unavailable, stop and show the user the install commands from
   `<root>\runs`, or pass a user-chosen output directory.
 - **Default advisory set:** for a normal review always pass
   `--adapter claude --instrument ocr --instrument openqodex`. The user does not
-  need to name them: Claude Code fills `semantic_review` and
-  `verify_findings`, then OCR and OpenQodeX run as independent advisory passes.
+  need to name them: Claude Code runs `semantic_review`. OCR and OpenQodeX
+  contribute candidates before Claude independently checks the merged list in
+  `verify_findings`. The default `--taste-mode auto` starts compact and expands
+  relevant Code Taste pages during verification. Report only independently
+  confirmed, contract-backed defects as established findings.
+  Pass `--no-taste` when the user requests a comparison without them.
 - Omit an optional step only when the user explicitly asks for a
   deterministic-only run or asks to skip that tool. Use `--adapter dsh` only
   when the user explicitly prefers DSH over Claude. Never pass both adapters.

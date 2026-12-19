@@ -18,6 +18,8 @@ import jsonschema
 import yaml
 
 from .adapters import AdapterError, AgentAdapter, AgentRequest
+from .findings import group_candidates, merge_duplicates, prepare
+from .taste import TasteSelection, select_taste
 from .snapshot import WorkflowError, capture, git, isolated_env
 from .instruments import AdvisoryInstrument, InstrumentError, InstrumentRequest, InstrumentResponse
 
@@ -277,13 +279,15 @@ def _schema_path(workflow: Path, relative: str) -> dict[str, Any]:
     return read_json(workflow / relative)
 
 
-def _rule_catalog(workflow: Path) -> str:
+def _rule_catalog(workflow: Path, files: list[str]) -> str:
     rules_dir = workflow / "rules"
     if not rules_dir.is_dir():
         return ""
     parts: list[str] = []
     for path in sorted(rules_dir.rglob("*.md")):
         if path.name.lower() == "readme.md":
+            continue
+        if path.parent.name == "csharp" and not any(f.lower().endswith(".cs") for f in files):
             continue
         parts.append(path.read_text(encoding="utf-8"))
     return "\n\n---\n\n".join(parts)
@@ -297,6 +301,7 @@ def _run_agent_step(
     cwd: Path,
     run_dir: Path,
     timeout: int,
+    taste: dict,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     if adapter is None:
         return None, {"status": "NOT_RUN", "reason": "no agent adapter selected"}
@@ -313,12 +318,15 @@ def _run_agent_step(
                     timeout_seconds=timeout,
                 )
             )
+        data = response.data
+        if step_id == "semantic_review":
+            data = {**data, "findings": [prepare(f, adapter.name, taste, checkout) for f in data["findings"]]}
         record = {
             "status": "COMPLETED",
             "duration_seconds": round(time.monotonic() - started, 3),
             "usage": response.usage,
         }
-        return response.data, record
+        return data, record
     except AdapterError as exc:
         return None, {"status": "ERROR", "duration_seconds": round(time.monotonic() - started, 3), "error": str(exc)}
     except Exception as exc:  # an advisory step must not hide deterministic results
@@ -328,11 +336,13 @@ def _run_agent_step(
 def _run_instrument(
     instrument: AdvisoryInstrument,
     request: InstrumentRequest,
+    taste: dict,
 ) -> tuple[InstrumentResponse | None, dict[str, Any]]:
     started = time.monotonic()
     try:
         with _review_copy(request.repo) as checkout:
             response = instrument.review(replace(request, repo=checkout, scope=copy.deepcopy(request.scope)))
+        response = replace(response, findings=[prepare(f, instrument.name, taste, checkout) for f in response.findings])
         metadata = dict(response.metadata)
         status = str(metadata.pop("status", "COMPLETED"))
         record = {
@@ -359,11 +369,46 @@ def _run_instrument(
         }
 
 
+def _contract_error(contract: Any, repo: Path | None, scope: dict) -> str | None:
+    """Validate provenance mechanically. The independent reviewer judges applicability."""
+    if not isinstance(contract, dict) or contract.get("basis") not in (
+        "api", "project", "test", "caller", "invariant", "compatibility"
+    ):
+        return "missing supported contract basis"
+    for key in ("source", "quote", "requirement", "trigger", "observed", "countercheck"):
+        if not isinstance(contract.get(key), str) or not contract[key].strip():
+            return f"missing contract {key}"
+    line = contract.get("line")
+    if type(line) is not int or line < 1:
+        return "invalid contract line"
+    source = contract["source"]
+    if source == "context":
+        text = scope.get("context_text") or ""
+    else:
+        version, _, path = source.partition(":")
+        if (version not in ("index", "base") or not repo or not path
+                or any(part in ("", ".", "..", ".git") for part in path.split("/"))
+                or _is_excluded(path, scope.get("exclusion_patterns", []))):
+            return "invalid contract source"
+        try:
+            # Neither a live working-tree path nor the verifier's disposable copy.
+            revision = "HEAD:" if version == "base" else ":"
+            text = git(repo, "cat-file", "blob", revision + path).decode("utf-8-sig")
+        except (WorkflowError, OSError, ValueError):
+            return "contract source unavailable"
+    lines = text.splitlines()
+    if line > len(lines) or contract["quote"].strip() not in lines[line - 1]:
+        return "contract quote does not match pinned evidence"
+    return None
+
+
 def merge_verification(
     semantic: dict[str, Any] | None,
     verification: dict[str, Any] | None,
     *,
     warnings: list[str] | None = None,
+    repo: Path | None = None,
+    scope: dict | None = None,
 ) -> list[dict[str, Any]]:
     """Only a unique, in-range second-pass decision may change a candidate's status."""
     findings = copy.deepcopy((semantic or {}).get("findings", []))
@@ -398,6 +443,15 @@ def merge_verification(
                 warnings.append(f"invalid verification for finding_index: {index}")
                 continue
             finding["verification"] = {key: verdict[key] for key in ("method", "status", "rationale")}
+            if verdict["status"] == "confirmed":
+                error = _contract_error(verdict.get("contract"), repo, scope or {})
+                if error:
+                    warnings.append(f"finding_index {index}: {error}")
+                    finding["verification"].update(status="unverified", rationale=error)
+                    continue
+                finding["verification"]["contract"] = verdict["contract"]
+            if "duplicate_of" in verdict:
+                finding["duplicate_of"] = verdict["duplicate_of"]
             if "evidence" in verdict:
                 finding["verification"]["verification_evidence"] = verdict["evidence"]
     return findings
@@ -476,12 +530,24 @@ def _render_markdown(review: dict[str, Any]) -> str:
     lines.append("")
     lines.append(f"- Adapter: `{advisory['adapter']}`")
     lines.append(f"- Advisory status: **{advisory['status']}**")
+    taste = advisory.get("taste", {})
+    if taste:
+        lines.append(f"- Code Taste: {taste['status']} {taste.get('version', '')} " + ", ".join(taste.get("ids", [])))
+        for step, detail in taste.get("steps", {}).items():
+            expanded = ", ".join(detail["full_references"]) or "none"
+            lines.append(f"  - {step} ({taste['mode']}): {detail['prompt_bytes']} bytes, full pages: {expanded}")
+        if taste.get("error"):
+            lines.append("  - " + _md_cell(taste["error"]))
+    grouping = review.get("steps", {}).get("merge_findings", {})
+    if "inputs" in grouping:
+        lines.append(f"- {grouping['inputs']} observations, {grouping['candidates']} candidates, "
+                     f"{len(advisory['findings'])} final findings")
     for name, record in advisory.get("steps", {}).items():
         lines.append(f"- {name}: {record['status']}")
         for warning in record.get("warnings", []):
             lines.append(f"  - {_md_cell(warning)}")
-        if record.get("error"):
-            lines.append("  - " + _md_cell(record["error"]))
+        if record.get("error") or record.get("reason"):
+            lines.append("  - " + _md_cell(record.get("error") or record["reason"]))
     lines.append("- Advisory instruments:")
     instruments = advisory.get("instruments", {})
     if isinstance(instruments, dict) and instruments:
@@ -511,13 +577,23 @@ def _render_markdown(review: dict[str, Any]) -> str:
         lines.append("|---|---|---|---|---|---|---|")
         for index, finding in enumerate(findings):
             verification = finding.get("verification", {}) if isinstance(finding, dict) else {}
-            source = finding.get("source_tool") or advisory.get("adapter", "?")
+            source = ", ".join(finding.get("sources", [])) or finding.get("source_tool") or advisory.get("adapter", "?")
+            rules = finding.get("rule_ids", []) + finding.get("taste_ids", [])
             lines.append(
                 f"| {index} | {_md_cell(source)} | {_md_cell(finding.get('severity', '?'))} | "
                 f"{_md_cell(verification.get('status', 'unverified'))} | "
                 f"`{_md_cell(str(finding.get('file', '?')) + ':' + str(finding.get('line', '?')))}` | "
-                f"{_md_cell(finding.get('rule_id', '—'))} | {_md_cell(finding.get('title', ''))} |"
+                f"{_md_cell(', '.join(rules) or finding.get('rule_id', '—'))} | {_md_cell(finding.get('title', ''))} |"
             )
+        lines.append("")
+        for index, finding in enumerate(findings):
+            decision = finding.get("verification", {})
+            if decision.get("rationale"):
+                lines.append(f"- #{index} {_md_cell(decision['rationale'])}")
+            contract = decision.get("contract")
+            if isinstance(contract, dict):
+                lines.append(f"  - Contract: {_md_cell(contract.get('requirement', ''))} "
+                             f"(`{_md_cell(contract.get('source', ''))}:{contract.get('line')}`)")
         lines.append("")
         lines.append("Advisory findings from AI agents or review instruments do not by themselves change the deterministic verdict.")
     else:
@@ -576,7 +652,11 @@ def run_review(
     mode: str = "auto",
     base: str | None = None,
     head: str | None = None,
+    taste: bool = True,
+    taste_mode: str = "auto",
 ) -> tuple[dict[str, Any], Path, Path]:
+    if taste_mode not in ("auto", "lite", "full"):
+        raise WorkflowError(f"Unknown Taste mode: {taste_mode}")
     wf_dir = workflow_dir(workflow, home)
     manifest = load_manifest(wf_dir / "workflow.yaml")
     if manifest["name"] != workflow:
@@ -587,10 +667,10 @@ def run_review(
         snapshot = Path(tmp).resolve() / "repo"
         scope = _scope(Path(repo), snapshot, profile, mode, base, head)
         return _execute(wf_dir, manifest, profile, scope, snapshot, Path(out_dir).resolve(),
-                        adapter, instruments, user_override_reason)
+                        adapter, instruments, user_override_reason, taste_mode if taste else "off")
 
 
-def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, instruments, user_override_reason):
+def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, instruments, user_override_reason, taste_mode):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     write_json(out_path / "steps" / "collect_context.json", scope)
     orchestration_cfg = profile.get("orchestration", {})
@@ -609,7 +689,13 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     advisory_steps: dict[str, Any] = {}
     instrument_map = dict(instruments or {})
     instrument_records: dict[str, dict[str, Any]] = {}
-    instrument_findings: list[dict[str, Any]] = []
+    claims = []
+    grouped = []
+    selection = TasteSelection({"status": "DISABLED" if taste_mode == "off" else "NOT_RUN"})
+    if taste_mode != "off" and adapter is not None and not scope["docs_only"]:
+        selection = select_taste(wf_dir.parents[1] / "skills" / "code-taste", repo_root, scope["changed_files"])
+    taste_record = selection.record
+    taste_record["mode"] = taste_mode
 
     if scope["docs_only"]:
         steps["collect_context"]["status"] = "COMPLETED"
@@ -623,6 +709,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                     "findings_count": 0,
                     "reason": "docs-only change",
                 }
+        steps["merge_findings"]["status"] = "SKIPPED"
         steps["filter_findings"]["status"] = "COMPLETED"
         steps["generate_report"]["status"] = "PENDING"
         advisory_status = "NOT_RUN"
@@ -638,14 +725,26 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 deterministic = _aggregate(gates)
                 steps[step["id"]].update(status=status, details=gates[-1])
             elif step["type"] == "agent":
+                if step["id"] == "verify_findings" and not grouped:
+                    steps[step["id"]]["status"] = "NOT_RUN"
+                    advisory_steps[step["id"]] = {"status": "NOT_RUN", "reason": "no advisory candidates"}
+                    continue
                 prompt_path = wf_dir / step["prompt"]
                 if not prompt_path.is_file():
                     raise WorkflowError(f"Prompt file not found: {prompt_path}")
                 schema = _schema_path(wf_dir, step["response_schema"]) if step.get("response_schema") else None
                 prompt = prompt_path.read_text(encoding="utf-8")
-                catalog = _rule_catalog(wf_dir)
+                catalog = _rule_catalog(wf_dir, scope["changed_files"])
                 if catalog:
                     prompt += "\n\n## Rule catalog\n\n" + catalog
+                if step["id"] == "semantic_review":
+                    prompt += ("\nIdentify the binding requirement and consider allowed alternatives. "
+                               "A scheduling preference or reproducible trace alone is insufficient.")
+                    if taste_mode == "auto" and selection.pages and schema:
+                        schema["$defs"]["finding"]["properties"]["design_question"] = {
+                            "type": "string", "description": "Optional design exception to check independently"
+                        }
+                prompt += selection.prompt(step["id"], taste_mode, grouped)
                 prompt += "\nInspect the pinned Git index with git diff --cached. The input tree is " + scope["tree"]
                 prompt += f"\n\n## Run inputs\n\nRepository root: current directory\nRun output directory: `{out_path}`\n"
                 prompt += "\n### Change scope\n\n" + json.dumps(
@@ -655,11 +754,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 )
                 prompt += "\n\n### Project context\n\n" + (scope.get("context_text") or "(context file absent or empty — mark Spec not reviewed)")
                 if step["id"] == "verify_findings":
-                    if semantic is None:
-                        steps[step["id"]]["status"] = "NOT_RUN"
-                        advisory_steps[step["id"]] = {"status": "NOT_RUN", "reason": "semantic review produced no data"}
-                        continue
-                    prompt += "\n\n### Candidate findings to verify\n\n" + json.dumps(semantic, ensure_ascii=False, indent=2)
+                    prompt += "\n\n### Candidate findings to verify\n\n" + json.dumps({"findings": grouped}, ensure_ascii=False, indent=2)
                 prompt += "\n\n### Deterministic gate status\n\n" + json.dumps(
                     {"status": deterministic["status"], "gates": [
                         {key: gate[key] for key in ("step_id", "status", "returncode", "error", "stdout_log", "stderr_log")}
@@ -667,15 +762,14 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                     ]}, ensure_ascii=False
                 )
                 timeout = int(step.get("timeout_seconds", profile.get("agent_timeout_seconds", 900)))
-                data, record = _run_agent_step(adapter, step["id"], prompt, schema, repo_root, out_path, timeout)
+                data, record = _run_agent_step(adapter, step["id"], prompt, schema, repo_root, out_path, timeout, taste_record)
                 advisory_steps[step["id"]] = record
                 steps[step["id"]]["status"] = record["status"]
                 if data is not None:
-                    if step["id"] == "semantic_review":
-                        data = {**data, "findings": merge_verification(data, None)}
                     write_json(out_path / step.get("output", f"{step['id']}.json"), data)
                     if step["id"] == "semantic_review":
                         semantic = data
+                        claims.extend(data["findings"])
                     elif step["id"] == "verify_findings":
                         verification = data
             elif step["type"] == "review_instrument":
@@ -700,31 +794,39 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                         scope=scope,
                         timeout_seconds=timeout,
                     ),
+                    taste_record,
                 )
                 instrument_records[name] = record
                 steps[step["id"]]["status"] = record["status"]
                 if response is not None:
-                    instrument_findings.extend(response.findings)
+                    claims.extend(response.findings)
             elif step["type"] == "script":
-                if step["run"] in {"collect_context", "filter_findings", "generate_report"}:
+                if step["run"] == "merge_findings":
+                    grouped = group_candidates(claims)
+                    write_json(out_path / "candidates.json", {"findings": grouped})
+                    steps[step["id"]].update(status="COMPLETED", inputs=len(claims), candidates=len(grouped))
+                elif step["run"] in {"collect_context", "filter_findings", "generate_report"}:
                     steps[step["id"]]["status"] = "COMPLETED"
                 else:
                     raise WorkflowError(f"Unsupported script step {step.get('run')!r}")
 
         warnings = []
-        merged_findings = merge_verification(semantic, verification, warnings=warnings)
+        checked = merge_verification({"findings": grouped}, verification, warnings=warnings if adapter else None,
+                                    repo=repo_root, scope=scope)
+        merged_findings = merge_duplicates(checked, warnings)
+        steps["filter_findings"]["findings"] = len(merged_findings)
         if warnings:
             record = advisory_steps.setdefault("verify_findings", {"status": "NOT_RUN"})
             record["warnings"] = warnings
             if record["status"] == "COMPLETED":
                 record["status"] = steps["verify_findings"]["status"] = "PARTIAL"
-        merged_findings.extend(instrument_findings)
         candidates = (semantic or {}).get("constraint_candidates", [])
         if not isinstance(candidates, list):
             candidates = []
         agent_state = "NOT_RUN"
         if semantic is not None or verification is not None:
-            agent_state = "COMPLETED" if semantic is not None and verification is not None and not warnings else "PARTIAL"
+            complete = semantic is not None and (not grouped or verification is not None) and not warnings
+            agent_state = "COMPLETED" if complete and taste_record["status"] != "ERROR" else "PARTIAL"
         elif adapter is not None and any(record.get("status") == "ERROR" for record in advisory_steps.values()):
             agent_state = "ERROR"
         instrument_states = [record.get("status") for record in instrument_records.values()]
@@ -770,6 +872,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
         "deterministic": deterministic,
         "advisory": {
             "adapter": adapter_name,
+            "taste": taste_record,
             "status": advisory_status if not scope["docs_only"] else "NOT_RUN",
             "findings": merged_findings if not scope["docs_only"] else [],
             "constraint_candidates": candidates if not scope["docs_only"] else [],

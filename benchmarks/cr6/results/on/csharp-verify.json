@@ -1,0 +1,50 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "多播 Send 按注册顺序调用，但只返回末端任务。首端返回未完成任务、末端立即成功时，DrainAsync 就会出队并继续，首端随后异步失败或取消无法传给调度器。同步抛错会中断调用，不能覆盖该异步场景。",
+      "evidence": [
+        "Delivery.cs:9-19",
+        "Interfaces.cs:14-16",
+        "Outbox.cs:21-25",
+        "Terminal.cs:24-25"
+      ]
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "队列保存的 Reading 没有编号。单个收件端写入后响应丢失并报错，await 使出队语句跳过。下轮取到同一队首却再次调用 Guid.NewGuid()，同一收件端会按新编号接收重复记录。",
+      "evidence": [
+        "Outbox.cs:8-10,15-25",
+        "Interfaces.cs:12",
+        "Delivery.cs:18-19"
+      ]
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Append 去掉 ToArray 后，Reading 和 Packet 都沿用驱动提供的只读视图。驱动可在回调返回后把同一数组的 1 改为 2 再推送。此后同步，两条记录都读到 2，收件端全程只读也会发生。",
+      "evidence": [
+        "SampleWriter.cs:7-9",
+        "Outbox.cs:8-10,17,21-24",
+        "Interfaces.cs:9-12"
+      ]
+    },
+    {
+      "finding_index": 3,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "普通事件订阅绑定到 handler 对象的 Invoke，移除时却使用绑定到闭包的原始 Lambda，目标和方法均不匹配。Exchange 只保证解绑尝试一次。关闭 A 后复用同一驱动连接 B，一次采样仍会让两位写入器向终端共享队列分别写入 A 和 B。",
+      "evidence": [
+        "Subscription.cs:10-16",
+        "Terminal.cs:10,18-25",
+        "Interfaces.cs:7-10",
+        "SampleWriter.cs:5-9"
+      ]
+    }
+  ]
+}

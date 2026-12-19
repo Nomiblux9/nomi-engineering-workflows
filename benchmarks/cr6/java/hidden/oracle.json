@@ -1,0 +1,6 @@
+[
+  {"id":"J1","file":"Registry.java","line":14,"cause":"不同商户使用相同单号时，历史索引仅按单号查询，reserve 直接返回其他商户的凭证且跳过本次扣库。可定位到 Registry.history 声明、find 或 add 的历史键，或 Dispatch.reserve 的重试短路。"},
+  {"id":"J2","file":"Inventory.java","line":21,"cause":"两个候选仓均足量且后仓库存更多时，allocate 按余量取最大值，违反 Routing 保留的优先顺序，扣错仓。接受定位到 max 或 Dispatch.reserve 委托选仓处。"},
+  {"id":"J3","file":"Routing.java","line":20,"cause":"预留后原仓从配送清单移除时，returnLocation 在新清单中查不到原仓，cancel 已关闭单据却跳过返库且仍报告成功，重试无法恢复。接受定位到该查询或 Dispatch.cancel 的条件返库处。"},
+  {"id":"J4","file":"Registry.java","line":20,"cause":"多单截止时刻相同时 deadlines 单值索引覆盖早先单据，sweep 通过 due 只能回收最后一单，其他单据持续占库。接受定位到索引定义、写入或 due/sweep 依赖该索引的位置。"}
+]

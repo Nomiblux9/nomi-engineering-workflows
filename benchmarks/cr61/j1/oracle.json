@@ -1,0 +1,8 @@
+[
+  {
+    "id": "J1a",
+    "file": "src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java",
+    "line": 145,
+    "cause": "重复选择兼容字符集时无条件 newEncoder 重置自定义编码错误动作或替换字节。也接受先 setCharsetEncoder(null) 再 setCharset 使原先替换模式变为 REPORT。两种症状源自同一无条件重建，计一个根因。可定位到 143–146 行或调用链直接相关变更。"
+  }
+]

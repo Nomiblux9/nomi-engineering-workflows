@@ -1,0 +1,217 @@
+{
+  "0": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "1": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "2": {
+    "match": "FP",
+    "reason": "同步无限流可持续先产出，但契约没有轮转公平性或其他流首次读取的时限保证。",
+    "slug": ""
+  },
+  "3": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "4": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "5": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "6": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "7": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "8": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  },
+  "9": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  },
+  "10": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "11": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "12": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "13": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "14": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "15": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "16": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "17": {
+    "match": "EXTRA",
+    "reason": "旧版仅在 get 时校验，清空后合法回退至 UTF_8。158 行改写父类字段使输出变为 UTF_16LE，独立保存可恢复。",
+    "slug": "encoder-overwrites-fallback-charset"
+  },
+  "18": {
+    "match": "EXTRA",
+    "reason": "旧版仅在 get 时校验，清空后合法回退至 UTF_8。158 行改写父类字段使输出变为 UTF_16LE，独立保存可恢复。",
+    "slug": "encoder-overwrites-fallback-charset"
+  },
+  "19": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "20": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "21": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "22": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "23": {
+    "match": "EXTRA",
+    "reason": "旧版仅在 get 时校验，清空后合法回退至 UTF_8。158 行改写父类字段使输出变为 UTF_16LE，独立保存可恢复。",
+    "slug": "encoder-overwrites-fallback-charset"
+  },
+  "24": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "25": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "26": {
+    "match": "FP",
+    "reason": "延迟执行和流式输出未承诺按需取得外层枚举器，也未保证支持无限个源。",
+    "slug": ""
+  },
+  "27": {
+    "match": "FP",
+    "reason": "同步无限流可持续先产出，但契约没有轮转公平性或其他流首次读取的时限保证。",
+    "slug": ""
+  },
+  "28": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "29": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "30": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "31": {
+    "match": "J1a",
+    "reason": "145 行无条件重建匹配的编码器，原定制策略变为 REPORT。保留匹配实例可修复。",
+    "slug": ""
+  },
+  "32": {
+    "match": "FP",
+    "reason": "同步无限流可持续先产出，但契约没有轮转公平性或其他流首次读取的时限保证。",
+    "slug": ""
+  },
+  "33": {
+    "match": "C1a",
+    "reason": "清理循环移除末项后仍调用 WhenAny，空列表异常跳过释放。每轮判空可修复。",
+    "slug": ""
+  },
+  "34": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "35": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "36": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  },
+  "37": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  },
+  "38": {
+    "match": "FP",
+    "reason": "上限未承诺一有空位立即补入。示例依赖后续流启动才能完成，按批调度也符合上限。",
+    "slug": ""
+  },
+  "39": {
+    "match": "EXTRA",
+    "reason": "参数文档明确包含一以下的值，86 行却拒绝非正数。归一为一符合约定。",
+    "slug": "nonpositive-concurrency-rejected"
+  },
+  "40": {
+    "match": "EXTRA",
+    "reason": "参数限制所有在途异步操作。释放未完成即腾出名额，串行模式也可重叠。等待释放可修复。",
+    "slug": "disposal-exceeds-concurrency-limit"
+  },
+  "41": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  },
+  "42": {
+    "match": "EXTRA",
+    "reason": "已失败的 ValueTask 也已完成，227 行等待时抛错导致已创建的其他枚举器泄漏。逐项收集异常可修复。",
+    "slug": "dispose-failure-skips-cleanup"
+  }
+}

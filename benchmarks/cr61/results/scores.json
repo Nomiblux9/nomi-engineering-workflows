@@ -1,0 +1,1026 @@
+{
+  "disagreements": [
+    "1-0",
+    "1-1",
+    "1-21",
+    "1-28",
+    "1-30",
+    "1-33",
+    "1-34",
+    "2-11",
+    "2-18",
+    "2-22"
+  ],
+  "off": {
+    "input_per_round": {
+      "tokens": 27157,
+      "bytes": 118862
+    },
+    "output_tokens_by_round": [
+      1906,
+      1658
+    ],
+    "blind": {
+      "all": {
+        "n": 25,
+        "tp": 14,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 11,
+        "extra_ids": [
+          "disposal-abort",
+          "eager-outer",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 17,
+        "tp": 6,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 11,
+        "extra_ids": [
+          "disposal-abort",
+          "eager-outer",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 13,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 6,
+          "extra_ids": [
+            "disposal-abort",
+            "eager-outer",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "eager-outer",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 5,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    },
+    "strict": {
+      "all": {
+        "n": 25,
+        "tp": 14,
+        "fn": 0,
+        "fp": 4,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.16,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 17,
+        "tp": 6,
+        "fn": 0,
+        "fp": 4,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.23529411764705882,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 13,
+          "tp": 7,
+          "fn": 0,
+          "fp": 3,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.23076923076923078,
+          "duplicate_share": 0.0,
+          "extra": 3,
+          "extra_ids": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 1,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.08333333333333333,
+          "duplicate_share": 0.0,
+          "extra": 4,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    }
+  },
+  "full": {
+    "input_per_round": {
+      "tokens": 42663,
+      "bytes": 177786
+    },
+    "output_tokens_by_round": [
+      1858,
+      1778
+    ],
+    "blind": {
+      "all": {
+        "n": 24,
+        "tp": 14,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 10,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 16,
+        "tp": 6,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 10,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 5,
+          "extra_ids": [
+            "disposal-abort",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 5,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    },
+    "strict": {
+      "all": {
+        "n": 24,
+        "tp": 14,
+        "fn": 0,
+        "fp": 3,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.125,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 16,
+        "tp": 6,
+        "fn": 0,
+        "fp": 3,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.1875,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 2,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.16666666666666666,
+          "duplicate_share": 0.0,
+          "extra": 3,
+          "extra_ids": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 1,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.08333333333333333,
+          "duplicate_share": 0.0,
+          "extra": 4,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    }
+  },
+  "lite": {
+    "input_per_round": {
+      "tokens": 30084,
+      "bytes": 129550
+    },
+    "output_tokens_by_round": [
+      1885,
+      1745
+    ],
+    "blind": {
+      "all": {
+        "n": 24,
+        "tp": 14,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 10,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 16,
+        "tp": 6,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 10,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal",
+          "synchronous-starvation"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "idle-slot",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 5,
+          "extra_ids": [
+            "disposal-abort",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal",
+            "synchronous-starvation"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 0,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.0,
+          "duplicate_share": 0.0,
+          "extra": 5,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "idle-slot",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    },
+    "strict": {
+      "all": {
+        "n": 24,
+        "tp": 14,
+        "fn": 0,
+        "fp": 3,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.125,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "C3a",
+          "C3b",
+          "J1a",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "history": {
+        "n": 16,
+        "tp": 6,
+        "fn": 0,
+        "fp": 3,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.1875,
+        "duplicate_share": 0.0,
+        "extra": 7,
+        "extra_ids": [
+          "disposal-abort",
+          "encoder-fallback",
+          "nonpositive",
+          "overlap-disposal"
+        ],
+        "common_hits": [
+          "C1a",
+          "C2a",
+          "J1a"
+        ],
+        "common_extras": [
+          "disposal-abort",
+          "nonpositive",
+          "overlap-disposal"
+        ]
+      },
+      "chain": {
+        "n": 8,
+        "tp": 8,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "false_share": 0.0,
+        "duplicate_share": 0.0,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [
+          "C3a",
+          "C3b",
+          "J3a",
+          "J3b"
+        ],
+        "common_extras": []
+      },
+      "clean": {
+        "n": 0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": null,
+        "false_share": null,
+        "duplicate_share": null,
+        "extra": 0,
+        "extra_ids": [],
+        "common_hits": [],
+        "common_extras": []
+      },
+      "by_round": [
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 2,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.16666666666666666,
+          "duplicate_share": 0.0,
+          "extra": 3,
+          "extra_ids": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        },
+        {
+          "n": 12,
+          "tp": 7,
+          "fn": 0,
+          "fp": 1,
+          "duplicates": 0,
+          "recall": 1.0,
+          "false_share": 0.08333333333333333,
+          "duplicate_share": 0.0,
+          "extra": 4,
+          "extra_ids": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ],
+          "common_hits": [
+            "C1a",
+            "C2a",
+            "C3a",
+            "C3b",
+            "J1a",
+            "J3a",
+            "J3b"
+          ],
+          "common_extras": [
+            "disposal-abort",
+            "encoder-fallback",
+            "nonpositive",
+            "overlap-disposal"
+          ]
+        }
+      ]
+    }
+  }
+}

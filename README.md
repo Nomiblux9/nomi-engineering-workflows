@@ -10,7 +10,7 @@ Current status: **0.1.0 vertical slice**, only the `code-review` workflow is
 implemented. This is our own declarative YAML contract, not a native Codex,
 Claude, or Copilot format.
 
-[Nomi Code Taste](skills/code-taste/SKILL.md) is a standalone skill for coding, refactoring and read-only design review. The project links it under `.agents/skills/code-taste` for discovery. See the [usage and principles](skills/code-taste/README.md). The Python review runner does not invoke it yet.
+[Nomi Code Taste](skills/code-taste/SKILL.md) is a standalone skill for coding, refactoring and read-only design review. The project links it under `.agents/skills/code-taste` for discovery. See the [usage and principles](skills/code-taste/README.md). The [review runner](#code-taste-in-review) loads relevant pages for agent reviews. See the [Java and C# blind benchmark](benchmarks/cr6/README.md) and [historical patches and context costs](benchmarks/cr61/README.md).
 
 ## Layout
 
@@ -105,7 +105,7 @@ Legacy command and exit fields describe the first failure or first success,
 with total duration across gates. Missing or failing required gates block.
 The original explicit override records the blockers and is never labeled PASS.
 
-Semantic candidates start unverified. A unique zero-based verification index
+All advisory candidates start unverified. A unique zero-based verification index
 with a valid verdict is required to confirm or refute a finding. Missing,
 duplicate and out-of-range indices leave affected claims unverified, record
 warnings, and degrade advisory coverage to PARTIAL. Valid independent decisions
@@ -122,19 +122,73 @@ For `code-review`, `workflow.yaml` drives these steps:
    exit, missing tool, or timeout returns deterministic `BLOCKED`.
 3. `semantic_review` — optional agent step via an adapter, response validated
    against `schemas/findings.schema.json`.
-4. `verify_findings` — optional agent step that verifies every candidate as
-   `confirmed`, `refuted`, or `unverified`; validated by
-   `schemas/verification.schema.json`.
-5. `ocr_review` — optional Alibaba Open Code Review instrument, enabled with
-   `--instrument ocr`; its comments are normalized into advisory findings.
-6. `openqodex_review` — optional OpenQodeX instrument, enabled with
-   `--instrument openqodex`; its native JSON findings are normalized into
-   advisory findings.
-7. `filter_findings` — merge verification results and instrument findings. AI
-   and instrument findings are **advisory** and never override deterministic
-   pass/fail.
-8. `generate_report` — validate final data against `schemas/review.schema.json`
-   and write `review.json` + `report.md`.
+4. `ocr_review` — optional Alibaba Open Code Review via `--instrument ocr`.
+5. `openqodex_review` — optional OpenQodeX via `--instrument openqodex`.
+6. `merge_findings` — group matching paths, lines and normalized titles in
+   `candidates.json`. Keep all observations, sources, rule IDs and highest severity.
+7. `verify_findings` — one fresh adapter invocation checks every grouped claim
+   against the pinned tree, including tool findings if semantic review failed.
+   Empty input or no adapter skips this step.
+8. `filter_findings` — apply independent decisions. A zero-based `duplicate_of`
+   can join differently worded claims only to an earlier root with the same
+   confirmed or refuted outcome. Conflicts retain both and degrade coverage.
+   Final `candidate_indices` link back to the original verification inputs.
+9. `generate_report` — validate against `schemas/review.schema.json` and write
+   `review.json` and `report.md`.
+
+### Code Taste in review
+
+Agent reviews enable `--taste` by default. The runner pins the read-only section
+and selected reference text from [`skills/code-taste`](skills/code-taste/SKILL.md)
+under the workflow home. Keep this directory alongside `workflows/` when deploying.
+The compact version contains each selected heading and first decision paragraph.
+
+| Option | Semantic review | Independent verification |
+|---|---|---|
+| `--taste-mode auto` (default) | Compact | Expand relevant pages for complex candidates |
+| `--taste-mode lite` | Compact | Compact |
+| `--taste-mode full` | Full routed pages | Full routed pages |
+| `--no-taste` | Disabled | Disabled regardless of mode |
+
+No option adds an agent call. The router uses included paths and changed lines
+in the pinned index, with Java and C# guidance in addition to general principles
+and design patterns. Docs-only, configuration-only and adapter-free runs inject
+no pages. Missing references degrade advisory coverage and leave gates intact.
+
+In auto mode, a concrete candidate can include a short `design_question` and
+applicable `taste_ids` to check an exception. Two specific principles on one
+observation also trigger expansion. Scope and general behavior IDs do not
+count toward that threshold. A single C# event or async resource ID, a Java
+Builder ID with the Builder pattern, or a concurrency observation in a file
+routed to C# async resources can qualify. Severity and tool votes alone never
+trigger expansion. Selection uses each original observation before combining
+pages, so merged claims cannot combine unrelated tags to trigger escalation.
+Only preselected pages are eligible. Each page appears at most once per prompt.
+
+`review.json` records mode, version, applicable IDs by file, full pages, reasons
+and UTF-8 Taste prompt bytes per agent step in `advisory.taste`. Findings retain
+`rule_id`, contributing `rule_ids`, and only applicable `taste_ids`. See
+[Phase 7 cost replay](benchmarks/cr7/README.md).
+
+### Contract verification
+
+Every confirmed candidate, including tool findings and runs with `--no-taste`,
+needs an independent `contract` record. The verifier specifies the requirement,
+trigger, observed outcome, counterexample checked, and supporting citation.
+Allowed bases are API, project specification, test, caller reliance, invariant
+and compatibility. Use the one-based line in the supplied trimmed `context`,
+`index:relative/path` for the pinned tree or `base:relative/path` for its baseline.
+The quote must be an exact substring of the cited line. See the
+[verification instructions](workflows/code-review/steps/04-verify.md).
+
+The runner checks the fields and citation against the pinned input. The verifier
+judges whether that evidence binds the caller. A reproduced behavior without
+a demonstrated guarantee remains unverified. Explicitly permitted behavior
+is refuted. A valid unverified decision counts as completed review. A missing
+or unmatched citation on a confirmation leaves it unverified and records
+partial coverage. Inspect `review.json` for the effective decision and
+`verification.json` for the adapter response. Tool-only runs remain unverified.
+AI decisions never alter deterministic blockers or the gate verdict.
 
 The report order is fixed: pstack-style orchestration strategy and scope →
 deterministic evidence → advisory findings → Constraint Candidates → blockers

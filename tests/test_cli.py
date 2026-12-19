@@ -25,6 +25,15 @@ class CliTests(unittest.TestCase):
         ])
         self.assertEqual(args.instrument, [])
         self.assertEqual(args.mode, "auto")
+        self.assertTrue(args.taste)
+        self.assertEqual(args.taste_mode, "auto")
+        for mode in ("lite", "full"):
+            parsed = build_parser().parse_args([
+                "run", "code-review", "--project", "profile.yaml", "--repo", ".", "--taste-mode", mode])
+            self.assertEqual(parsed.taste_mode, mode)
+        self.assertFalse(build_parser().parse_args([
+            "run", "code-review", "--project", "profile.yaml", "--repo", ".", "--no-taste"
+        ]).taste)
 
     def test_review_range_arguments(self):
         args = build_parser().parse_args([

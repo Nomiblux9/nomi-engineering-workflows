@@ -1,0 +1,33 @@
+{
+  "findings":[
+    {
+      "file":"Delivery.cs","line":19,"severity":"high","category":"bug","taste_ids":["CS-TASTE-001","CS-TASTE-005","TASTE-05"],
+      "title":"多播委托只返回末端任务，前序收件端未确认时记录就可能出队",
+      "evidence":"第 14–15 行将各端注册到同一委托，第 19 行只返回最后一个任务。让首端返回悬而未决的任务，末端立即成功，Outbox.cs 第 24–25 行就可移除队首并开始下一条。首端随后异步失败或取消也传不到调度器，只有同步抛出才会直接中止委托调用。验证首端未完成时末端尚未启动且同步仍在等待，首端失败后同步应报错，下轮应先重发同一条。",
+      "suggestion":"保存有序收件端列表，按配置顺序逐个传入本轮令牌并等待 AcceptAsync，失败或取消立即向外传播。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"Outbox.cs","line":10,"severity":"high","category":"bug","taste_ids":["TASTE-03","TASTE-05"],
+      "title":"同一条记录重试时重新生成编号，平台无法去重",
+      "evidence":"第 24 行每轮从保留的队首重新调用 ToPacket，第 10 行每次都生成新编号。用单个收件端模拟首次写入成功后响应丢失并抛错，第二轮同步会以不同编号再次写入同一样本。检查两次尝试的 RecordId 应相同且平台只留一条，再采一次相同值应有独立编号并新增一条。",
+      "suggestion":"在每次采样入队时生成一次 RecordId 并随队列记录保留，所有重试复用它。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"SampleWriter.cs","line":9,"severity":"high","category":"bug","taste_ids":["TASTE-04","TASTE-05"],
+      "title":"直接保存驱动缓冲区视图会让后续采样覆盖待发内容",
+      "evidence":"第 9 行取消了入队前的复制。ReadOnlyMemory 只限制通过该视图写入，驱动仍可在回调结束后改写底层数组。用同一数组先推送字节 1，再改为 2 推送，随后同步，Outbox.cs 第 10 行会将两条记录都映射为内容 2。验证收件端按顺序收到 1、2。",
+      "suggestion":"在采样回调返回前通过 sample.ToArray() 为每条队列记录保存独立副本。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    },
+    {
+      "file":"Subscription.cs","line":12,"severity":"high","category":"bug","taste_ids":["CS-TASTE-003","CS-TASTE-001","TASTE-03"],
+      "title":"订阅与解绑使用不同委托，重连后旧会话仍会采样",
+      "evidence":"第 12 行订阅的是以 handler 为目标的 Invoke 方法，第 13 行移除的是 Terminal.cs 第 21 行传入的原始委托，两者目标和方法不同。第 16 行即使只释放一次也无法移除旧订阅。连接 A 后关闭两次，复用同一驱动连接 B 再推送一次并同步，应仅收到 B 的一条记录，当前旧写入器还会向共享队列追加一条标为 A 的记录。",
+      "suggestion":"直接用 probe.Sample += handler 订阅，与现有解绑使用同一委托，保留重复关闭保护。",
+      "verification":{"method":"agent-review","status":"unverified"}
+    }
+  ],
+  "constraint_candidates":[]
+}

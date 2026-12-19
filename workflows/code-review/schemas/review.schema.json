@@ -1,6 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nomi-engineering-workflows.local/schemas/review.schema.json",
+  "$defs": {
+    "strings": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+  },
   "title": "Nomi Engineering Workflows code review result",
   "type": "object",
   "required": ["schema_version", "workflow", "workflow_version", "run_id", "generated_at", "orchestration", "scope", "deterministic", "advisory", "blockers", "verdict"],
@@ -73,7 +76,43 @@
       "properties": {
         "adapter": { "type": "string" },
         "status": { "enum": ["COMPLETED", "PARTIAL", "NOT_RUN"] },
-        "findings": { "type": "array", "items": { "type": "object" } },
+        "taste": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "enum": ["LOADED", "NOT_APPLICABLE", "DISABLED", "NOT_RUN", "ERROR"] },
+            "version": { "type": "string" },
+            "mode": { "enum": ["off", "auto", "lite", "full"] },
+            "steps": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["full_references", "reasons", "prompt_bytes"],
+                "properties": {
+                  "full_references": { "$ref": "#/$defs/strings" },
+                  "reasons": { "type": "object", "additionalProperties": { "$ref": "#/$defs/strings" } },
+                  "prompt_bytes": { "type": "integer", "minimum": 0 }
+                }
+              }
+            },
+            "references": { "$ref": "#/$defs/strings" },
+            "ids": { "$ref": "#/$defs/strings" },
+            "by_file": { "type": "object", "additionalProperties": { "$ref": "#/$defs/strings" } }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "taste_ids": { "$ref": "#/$defs/strings" },
+              "rule_ids": { "$ref": "#/$defs/strings" },
+              "sources": { "$ref": "#/$defs/strings" },
+              "observations": { "type": "array", "items": { "type": "object" } },
+              "candidate_indices": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+            }
+          }
+        },
         "constraint_candidates": { "type": "array", "items": { "type": "object" } },
         "steps": { "type": "object" },
         "instruments": {

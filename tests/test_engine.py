@@ -20,6 +20,12 @@ from nomi_engineering_workflows.engine import WorkflowError, load_manifest, merg
 from nomi_engineering_workflows.instruments import InstrumentError, InstrumentRequest, InstrumentResponse
 
 
+def cancellation_contract():
+    return dict(basis="project", source="context", line=2, quote="Protect cancellation flow.",
+                requirement="Forward cancellation to downstream work", trigger="Cancel while sending",
+                observed="Send continues", countercheck="Send has no other cancellation source")
+
+
 class FakeAdapter:
     name = "fake"
 
@@ -65,6 +71,7 @@ class FakeAdapter:
                         "status": "confirmed" if self.confirmed else "refuted",
                         "method": "code-trace",
                         "rationale": "simulated verification",
+                        "contract": cancellation_contract(),
                     }
                 ]
             }
@@ -173,10 +180,10 @@ class EngineTests(unittest.TestCase):
     def test_manifest_and_profile_are_valid(self) -> None:
         manifest = load_manifest(workflow_dir("code-review") / "workflow.yaml")
         self.assertEqual(manifest["name"], "code-review")
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.2.0")
         self.assertEqual([step["id"] for step in manifest["steps"]], [
             "collect_context", "deterministic_verification", "semantic_review",
-            "verify_findings", "ocr_review", "openqodex_review", "filter_findings", "generate_report",
+            "ocr_review", "openqodex_review", "merge_findings", "verify_findings", "filter_findings", "generate_report",
         ])
 
     def test_advisory_findings_do_not_override_deterministic_pass(self) -> None:
@@ -422,8 +429,379 @@ class EngineTests(unittest.TestCase):
         self.assertIn("extra", (self.out / "report.md").read_text())
         self.assertEqual(self.review(home=home, user_override_reason="manual")["deterministic"]["status"], "BLOCKED")
 
+    def test_progressive_review_promotes_only_design_interactions(self):
+        (self.repo / "src/Run.cs").write_text("Func<Task> run = async () => await Send();")
+        (self.repo / "src/Other.java").write_text("return items.stream().toList();")
+        prompts = []
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                prompts.append(request.prompt)
+                result = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    result.data["findings"][0].update(file="src/Run.cs",
+                        taste_ids=["TASTE-01", "CS-TASTE-001", "CS-TASTE-005", "JAVA-TASTE-002"])
+                return result
+        sizes = {}
+        for mode in ("auto", "lite", "full"):
+            prompts.clear()
+            result = self.review(adapter=Agent(), taste_mode=mode)
+            self.assertEqual(len(prompts), 2)
+            taste = result["advisory"]["taste"]
+            self.assertEqual(taste["mode"], mode)
+            first = taste["steps"]["semantic_review"]
+            second = taste["steps"]["verify_findings"]
+            sizes[mode] = (first["prompt_bytes"], second["prompt_bytes"])
+            for i, prompt in enumerate(prompts):
+                self.assertEqual(prompt.count("# CS-TASTE-005 ·"), 1)
+                self.assertEqual("## 返回 Task 时资源是否还活着" in prompt,
+                                 mode == "full" or (mode == "auto" and i == 1))
+                self.assertEqual("## 保留纯转换" in prompt, mode == "full")
+            if mode == "auto":
+                self.assertEqual(first["full_references"], [])
+                self.assertEqual(set(second["full_references"]),
+                                 {"languages/csharp/delegates", "languages/csharp/async-resources"})
+                self.assertIn("languages/csharp/async-resources", (self.out / "report.md").read_text())
+        self.assertLess(sizes["auto"][0], sizes["full"][0])
+        self.assertLess(sizes["lite"][1], sizes["auto"][1])
+        self.assertLess(sizes["auto"][1], sizes["full"][1])
+
+    def test_explicit_question_uses_only_pinned_applicable_pages(self):
+        (self.repo / "Order.java").write_text("class OrderBuilder {}")
+        home = self.root / "home"
+        workflow = workflow_dir("code-review")
+        shutil.copytree(workflow, home / "workflows/code-review")
+        skill = home / "skills/code-taste"
+        shutil.copytree(workflow.parents[1] / "skills/code-taste/references", skill / "references")
+        shutil.copy(workflow.parents[1] / "skills/code-taste/SKILL.md", skill)
+        page = skill / "references/languages/java/builder.md"
+        original = page.read_text()
+        prompts = []
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                prompts.append(request.prompt)
+                result = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    result.data["findings"][0].update(file="Order.java", taste_ids=["JAVA-TASTE-004",
+                        "CS-TASTE-001", "../../private"], design_question="Can an old caller reuse this builder?")
+                    page.write_text("CHANGED DURING REVIEW")
+                return result
+        review = self.review(adapter=Agent(), home=home)
+        expanded = review["advisory"]["taste"]["steps"]["verify_findings"]["full_references"]
+        self.assertEqual(set(expanded), {"languages/java/builder", "patterns/builder"})
+        self.assertNotIn(original, prompts[0])
+        self.assertIn(original, prompts[1])
+        self.assertNotIn("CHANGED DURING REVIEW", prompts[1])
+        self.assertNotIn("../../private", prompts[1])
+
+    def test_single_lifecycle_id_and_concurrency_tool_expand_once(self):
+        (self.repo / "Worker.cs").write_text("async Task Run() { await Send(); }")
+        prompts = []
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                prompts.append(request.prompt)
+                response = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    response.data["findings"][0].update(file="Worker.cs", taste_ids=["CS-TASTE-005"])
+                return response
+        tool = dict(external_finding("ocr", "Different failure"), file="Worker.cs", category="concurrency")
+        result = self.review(adapter=Agent(), instruments={"ocr": FakeInstrument("ocr", [tool])})
+        steps = result["advisory"]["taste"]["steps"]
+        page = "languages/csharp/async-resources"
+        self.assertEqual(steps["verify_findings"]["full_references"], [page])
+        self.assertEqual(len(steps["verify_findings"]["reasons"][page]), 2)
+        self.assertEqual(prompts[1].count("## 返回 Task 时资源是否还活着"), 1)
+        self.assertEqual(result["advisory"]["findings"][1]["verification"]["status"], "unverified")
+
+    def test_uncertain_guarantee_is_an_explicit_verdict_not_missing_coverage(self):
+        self._dirty()
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                response = super().invoke(request)
+                if request.step_id == "verify_findings":
+                    item = response.data["verifications"][0]
+                    item.pop("contract")
+                    item.update(status="unverified", rationale="No contractual refill deadline")
+                return response
+        result = self.review(adapter=Agent())
+        self.assertEqual(result["advisory"]["status"], "COMPLETED")
+        self.assertEqual(result["advisory"]["findings"][0]["verification"]["status"], "unverified")
+        self.assertIn("No contractual refill deadline", (self.out / "report.md").read_text())
+
+    def test_simple_high_severity_does_not_expand_or_bypass_contract(self):
+        self._dirty()
+        result = self.review(adapter=FakeAdapter())
+        steps = result["advisory"]["taste"]["steps"]
+        self.assertTrue(all(not step["full_references"] for step in steps.values()))
+        item, = result["advisory"]["findings"]
+        self.assertEqual(item["verification"]["contract"], cancellation_contract())
+        self.assertIn("context:2", (self.out / "report.md").read_text())
+
+    def test_contract_citations_use_the_index_and_base_not_the_live_checkout(self):
+        app = self.repo / "src/app.py"
+        app.write_text("value = 2\n")
+        self._git("add", "src/app.py")
+        app.write_text("value = 3\n")
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                response = super().invoke(request)
+                if request.step_id == "verify_findings":
+                    (request.cwd / "src/app.py").write_text("value = 4\n")
+                    item = response.data["verifications"][0]
+                    item["contract"].update(basis="compatibility", source=source, line=1, quote=quote)
+                return response
+        for source, quote, accepted in [
+                ("index:src/app.py", "value = 2", True), ("base:src/app.py", "value = 1", True),
+                ("index:src/app.py", "value = 3", False), ("index:src/app.py", "value = 4", False),
+                ("index:../src/app.py", "value = 2", False)]:
+            with self.subTest(source=source, quote=quote):
+                result = self.review(adapter=Agent(), taste=False)
+                self.assertEqual(result["verdict"], "PASS")
+                item, = result["advisory"]["findings"]
+                self.assertEqual(item["verification"]["status"], "confirmed" if accepted else "unverified")
+                self.assertEqual(result["advisory"]["status"], "COMPLETED" if accepted else "PARTIAL")
+
+    def test_unproven_scheduler_guarantee_never_inherits_confirmation(self):
+        self._dirty()
+        self._write_profile([sys.executable, "-c", "raise SystemExit(7)"])
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                response = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    response.data["findings"][0]["contract"] = cancellation_contract()
+                else:
+                    first = response.data["verifications"][0]
+                    response.data["verifications"] += [
+                        dict(first, finding_index=1, contract=dict(cancellation_contract(), basis="preference")),
+                        dict(first, finding_index=2, contract=None),
+                        dict(first, finding_index=3, contract=dict(cancellation_contract(), countercheck=" ")),
+                        dict(first, finding_index=4, contract=dict(cancellation_contract(), quote="Always refill immediately")),
+                        dict(first, finding_index=5, status="unverified", rationale="No fairness promise"),
+                    ]
+                return response
+        tool = FakeInstrument("ocr", [external_finding("ocr", "Concern " + str(i)) for i in range(5)])
+        result = self.review(adapter=Agent(), instruments={"ocr": tool})
+        self.assertEqual(result["verdict"], "BLOCKED")
+        self.assertEqual(result["steps"]["verify_findings"]["status"], "PARTIAL")
+        advisory = result["advisory"]
+        self.assertEqual(len(advisory["steps"]["verify_findings"]["warnings"]), 4)
+        self.assertNotIn("contract", json.loads((self.out / "candidates.json").read_text())["findings"][0])
+        statuses = [f["verification"]["status"] for f in advisory["findings"]]
+        self.assertEqual(statuses, ["confirmed"] + ["unverified"] * 5)
+
+    def test_taste_selects_pinned_pages_and_filters_ids_in_both_passes(self):
+        prompts = []
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                prompts.append(request.prompt)
+                result = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    result.data["findings"][0].update(file="src/Run.cs",
+                        taste_ids=["CS-TASTE-005", "JAVA-TASTE-002", "TASTE-99"])
+                return result
+
+        cs = self.repo / "src/Run.cs"
+        cs.write_text("Func<Task> work = async () => await Send();")
+        (self.repo / "src/Report.java").write_text("return rows.stream().toList();")
+        (self.repo / "Skip.java").write_text("interface Hidden {}")
+        (self.repo / ".scratch/exclusions.txt").write_text("Skip.java")
+        self._git("add", ".")
+        cs.write_text("event EventHandler Changed;")
+        enabled = self.review(adapter=Agent())
+        taste = enabled["advisory"]["taste"]
+        self.assertEqual(taste["version"], "v0.4")
+        self.assertEqual(set(taste["by_file"]), {"src/Run.cs", "src/Report.java"})
+        self.assertIn("CS-TASTE-001", taste["ids"])
+        self.assertEqual(len(prompts), 2)
+        for prompt in prompts:
+            self.assertEqual(prompt.count("# JAVA-TASTE-002 ·"), 1)
+            self.assertIn("# CS-TASTE-005 ·", prompt)
+            for unused in ("JAVA-TASTE-001", "CS-TASTE-003", "JAVA-TASTE-004"):
+                self.assertNotIn(unused, prompt)
+        item = enabled["advisory"]["findings"][0]
+        self.assertEqual(item["rule_id"], "CR-ASYNC-001")
+        self.assertEqual(item["taste_ids"], ["CS-TASTE-005"])
+        prompts.clear()
+        disabled = self.review(adapter=Agent(), taste=False)
+        self.assertEqual(enabled["scope"]["tree"], disabled["scope"]["tree"])
+        self.assertEqual(disabled["advisory"]["taste"]["status"], "DISABLED")
+        self.assertNotIn("taste_ids", disabled["advisory"]["findings"][0])
+        self.assertNotIn("CS-TASTE-", "".join(prompts))
+        self.assertEqual(enabled["verdict"], disabled["verdict"])
+
+    def test_one_verification_for_all_sources_preserves_evidence(self):
+        self._dirty()
+        prompts = []
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                prompts.append(request.prompt)
+                return super().invoke(request)
+        other = dict(external_finding("ocr", " TOKEN is not forwarded. "), file="./src/app.py",
+                     verification={"status": "confirmed", "rationale": "trust me"}, severity="critical",
+                     taste_ids=["TASTE-05"])
+        tools = {"ocr": FakeInstrument("ocr", [other]),
+                 "openqodex": FakeInstrument("openqodex", [external_finding("openqodex", "Token is not forwarded")])}
+        review = self.review(adapter=Agent(), instruments=tools)
+        self.assertEqual(review["verdict"], "PASS")
+        self.assertEqual(review["steps"]["merge_findings"]["inputs"], 3)
+        self.assertEqual(len(prompts), 2)
+        self.assertNotIn("trust me", prompts[1])
+        self.assertIn("openqodex-rule", prompts[1])
+        candidate, = json.loads((self.out / "candidates.json").read_text())["findings"]
+        self.assertEqual(candidate["verification"]["status"], "unverified")
+        item, = review["advisory"]["findings"]
+        self.assertEqual(item["verification"]["status"], "confirmed")
+        self.assertEqual(item["severity"], "critical")
+        self.assertEqual(item["sources"], ["fake", "ocr", "openqodex"])
+        self.assertEqual(item["rule_ids"], ["CR-ASYNC-001", "ocr-rule", "openqodex-rule"])
+        self.assertEqual(item["taste_ids"], ["TASTE-05"])
+        self.assertEqual(item["observations"][1]["evidence"], other["evidence"])
+        self.assertIn("fake, ocr, openqodex", (self.out / "report.md").read_text())
+
+    def test_only_matching_independent_decisions_can_fold_different_titles(self):
+        self._dirty()
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                result = super().invoke(request)
+                if request.step_id == "verify_findings":
+                    rows = result.data["verifications"]
+                    rows.append(dict(rows[0], finding_index=1, status=status, duplicate_of=target))
+                return result
+        tools = {"ocr": FakeInstrument("ocr", [external_finding("ocr", "Missing cancellation")])}
+        for status, target, count in [("confirmed", 0, 1), ("refuted", 0, 2), ("confirmed", 1, 2)]:
+            with self.subTest(status=status, target=target):
+                advisory = self.review(adapter=Agent(), instruments=tools)["advisory"]
+                self.assertEqual(len(advisory["findings"]), count)
+                self.assertEqual(advisory["status"], "COMPLETED" if count == 1 else "PARTIAL")
+                self.assertEqual(advisory["findings"][0]["candidate_indices"], [0, 1] if count == 1 else [0])
+
+    def test_tool_only_merge_rejects_self_confirmation_and_ambiguous_locations(self):
+        self._dirty()
+        claim = external_finding("ocr", "Missing cancellation")
+        claim["verification"]["status"] = "confirmed"
+        missing = dict(claim, line=0)
+        claims = [claim, claim, missing, missing, dict(claim, title="Unrelated fault")]
+        result = self.review(instruments={"ocr": FakeInstrument("ocr", claims)})
+        self.assertEqual(result["advisory"]["taste"]["status"], "NOT_RUN")
+        self.assertEqual(result["steps"]["verify_findings"]["status"], "NOT_RUN")
+        findings = result["advisory"]["findings"]
+        self.assertEqual(len(findings), 4)
+        self.assertTrue(all(f["verification"]["status"] == "unverified" for f in findings))
+
+    def test_deleted_builder_triggers_only_relevant_language_and_pattern(self):
+        path = self.repo / "Order.java"
+        path.write_text("class OrderBuilder {}")
+        self._git("add", ".")
+        self._git("commit", "-m", "builder")
+        self._git("rm", "Order.java")
+        result = self.review(adapter=FakeAdapter())
+        taste = result["advisory"]["taste"]
+        self.assertEqual(set(taste["ids"]), {"JAVA-TASTE-004", "TASTE-05"})
+        self.assertIn("patterns/builder", taste["references"])
+        self.assertNotIn("patterns/factory", taste["references"])
+
+    def test_instrument_still_verified_after_semantic_error(self):
+        self._dirty()
+        self._write_profile([sys.executable, "-c", "raise SystemExit(1)"])
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                if request.step_id == "semantic_review":
+                    raise AdapterError("offline")
+                return super().invoke(request)
+        result = self.review(adapter=Agent(confirmed=False), instruments={
+            "ocr": FakeInstrument("ocr", [external_finding("ocr", "Check path")])})
+        self.assertEqual(result["verdict"], "BLOCKED")
+        self.assertEqual(result["advisory"]["status"], "PARTIAL")
+        self.assertEqual(result["advisory"]["findings"][0]["verification"]["status"], "refuted")
+
+    def test_java_archive_replays_on_the_same_tree_with_and_without_taste(self):
+        archive = workflow_dir("code-review").parents[1] / "skills/code-taste/evals/java-v04"
+        contract_lines = (archive / "review/CONTRACT.md").read_text().strip().splitlines()
+        (self.repo / ".scratch/context.md").write_text("\n".join(contract_lines))
+        shutil.copytree(archive / "review/before", self.repo, dirs_exist_ok=True)
+        self._git("add", ".")
+        self._git("commit", "-m", "baseline")
+        shutil.copytree(archive / "review/after", self.repo, dirs_exist_ok=True)
+        evidence = json.loads((archive / "run/reproduction.json").read_text())
+        class Replay(FakeAdapter):
+            def invoke(self, request):
+                result = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    variant = "on" if "## Code Taste" in request.prompt else "off"
+                    result.data.update(json.loads((archive / f"run/{variant}.json").read_text()))
+                else:
+                    items = json.loads((request.run_dir / "candidates.json").read_text())["findings"]
+                    checks = []
+                    for i, item in enumerate(items):
+                        key = Path(item["file"]).stem
+                        reproduced = evidence["before"][key] == "pass" and evidence["after"][key] != "pass"
+                        line = next(n for n, text in enumerate(contract_lines, 1) if
+                                    {"Alias": "Change", "Route": "Host.run", "Batch": "Host.withFooter"}.get(key, key) in text)
+                        spec = contract_lines[line-1]
+                        contract = dict(basis="project", source="context", line=line, quote=spec,
+                                        requirement=spec, trigger=key, observed=evidence["after"][key],
+                                        countercheck="Same check passed before the change")
+                        checks.append(dict(finding_index=i, method="code-trace", rationale=evidence["after"][key],
+                                           contract=contract,
+                                           status="confirmed" if reproduced else "refuted"))
+                    result.data["verifications"] = checks
+                return result
+        enabled = self.review(adapter=Replay())
+        disabled = self.review(adapter=Replay(), taste=False)
+        self.assertEqual(enabled["scope"]["tree"], disabled["scope"]["tree"])
+        for review in (enabled, disabled):
+            findings = review["advisory"]["findings"]
+            self.assertEqual(review["advisory"]["status"], "COMPLETED")
+            self.assertEqual(len(findings), 6)
+            self.assertEqual(len({f["file"] for f in findings}), 6)
+            self.assertTrue(all(f["verification"]["status"] == "confirmed" for f in findings))
+            for finding in findings:
+                self.assertEqual(bool(finding.get("taste_ids")), review is enabled, finding["file"])
+
+    def test_index_copy_keeps_racy_clean_cutoff(self):
+        original = self.repo / ".git/index"
+        stamp = original.stat().st_mtime_ns
+        copy = shutil.copyfile
+        observed = []
+        def delayed_copy(src, dst, *args, **kwargs):
+            result = copy(src, dst, *args, **kwargs)
+            if Path(src) == original.resolve():
+                os.utime(dst, ns=(stamp + 10**10, stamp + 10**10))
+                observed.append(dst)
+            return result
+        from nomi_engineering_workflows.snapshot import git
+        def observe_index(repo, *args, **kwargs):
+            if observed and "add" in args:
+                self.assertEqual(observed[0].stat().st_mtime_ns, stamp)
+            return git(repo, *args, **kwargs)
+        (self.repo / "docs/guide.md").write_text("new docs\n")
+        with patch("shutil.copyfile", delayed_copy), patch("nomi_engineering_workflows.snapshot.git", observe_index):
+            self.assertEqual(self.review(mode="working-tree")["verdict"], "SKIPPED")
+        self.assertTrue(observed)
+
+    def test_missing_skill_degrades_advisory_only(self):
+        self._dirty()
+        home = self.root / "empty"
+        shutil.copytree(workflow_dir("code-review"), home / "workflows/code-review")
+        result = self.review(adapter=FakeAdapter(), home=home)
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertEqual(result["advisory"]["status"], "PARTIAL")
+        self.assertEqual(result["advisory"]["taste"]["status"], "ERROR")
+
+    def test_config_only_and_no_candidates_skip_taste_and_verifier(self):
+        (self.repo / "project.yaml").write_text("interface: stream")
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                result = super().invoke(request)
+                result.data["findings"] = []
+                return result
+        agent = Agent()
+        result = self.review(adapter=agent)
+        self.assertEqual(agent.calls, ["semantic_review"])
+        self.assertEqual(result["advisory"]["taste"]["status"], "NOT_APPLICABLE")
+        self.assertEqual(result["advisory"]["status"], "COMPLETED")
+
     def test_verifier_cannot_inherit_candidate_status(self):
-        verdict = {"finding_index": 0, "status": "confirmed", "method": "code-trace", "rationale": "checked"}
+        verdict = {"finding_index": 0, "contract": cancellation_contract(), "status": "confirmed", "method": "code-trace", "rationale": "checked"}
         class Agent(FakeAdapter):
             def invoke(self, request):
                 result = super().invoke(request)
@@ -497,8 +875,8 @@ class EngineTests(unittest.TestCase):
 
         result = self.review(adapter=Mutator(), instruments={"ocr": Observer("ocr")})
         self.assertEqual(result["advisory"]["status"], "COMPLETED")
-        self.assertEqual(seen[:3], ["value = 2\n"] * 3)
-        self.assertIn("Protect cancellation flow", seen[3])
+        self.assertEqual(seen[:2] + seen[3:], ["value = 2\n"] * 3)
+        self.assertIn("Protect cancellation flow", seen[2])
         self.assertEqual((self.repo / "src/app.py").read_text(), "value = 2\n")
 
     def test_missing_and_empty_gate_cannot_pass(self):

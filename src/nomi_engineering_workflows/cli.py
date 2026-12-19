@@ -37,6 +37,10 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--base", help="Base commit for --mode range")
     run_parser.add_argument("--head", help="Target commit for --mode range (default HEAD)")
     run_parser.add_argument("--out", default=None, help="Output directory (default: runs/<utc timestamp>)")
+    run_parser.add_argument("--taste", action=argparse.BooleanOptionalAction, default=True,
+                            help="Load relevant Code Taste references for agent review")
+    run_parser.add_argument("--taste-mode", choices=["auto", "lite", "full"], default="auto",
+                            help="Auto starts compact and expands selected pages during verification")
     run_parser.add_argument("--adapter", choices=["none", "dsh", "claude"], default="none", help="Agent adapter for semantic steps")
     run_parser.add_argument(
         "--instrument",
@@ -91,6 +95,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
             project_profile=args.project,
             out_dir=out,
             adapter=adapter,
+            taste=args.taste,
+            taste_mode=args.taste_mode,
             user_override_reason=args.user_override_reason,
             instruments=instruments,
             mode=args.mode, base=args.base, head=args.head,

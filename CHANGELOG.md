@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Code-review 1.2 defaults to compact Code Taste and selectively expands pages during independent verification. Use `--taste-mode lite` or `--taste-mode full` to fix the depth.
+- Confirmations require contract evidence checked against the pinned index, baseline or supplied context. Legacy confirmations without a citation remain unverified.
+
+- Code-review 1.1 selects shared Code Taste pages for both agent steps, groups findings from all sources and verifies them together. Use `--no-taste` for comparisons.
+- Preserve the Git index timestamp when capturing same-size working-tree edits.
+
 - Pin staged, working-tree or commit-range review snapshots. Auto prefers a changed index.
 - Preserve all mandatory gate results, restrict docs-only skips and require independent finding verification.
 - The AiTrust profile now allows restore because snapshots omit ignored build caches.

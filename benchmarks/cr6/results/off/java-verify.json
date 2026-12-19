@@ -1,0 +1,46 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "历史键从完整 Order 改为单号。甲乙各用 1 号申请一件，甲成功后乙会读到含甲商户信息的凭证，跳过选仓和扣减。即使甲先撤销，close 也保留历史，同号仍会误命中。",
+      "evidence": [
+        "Registry.java:9-26",
+        "Dispatch.java:6-8,27-36"
+      ]
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "两个不同单号各占一件且截止时间同为 T，open 保留两单，但 TreeMap 的第二次 put 会替换第一张凭证。到 T 时查询包含边界，却只返回后一单。清理计数为 1，前一单没有索引可供后续扫描。",
+      "evidence": [
+        "Registry.java:10-11,17-30",
+        "Dispatch.java:46-50"
+      ]
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "A 的唯一一件被预留后清单改为仅 B，close 先移除有效单，按当前清单匹配 A 失败，restore 被跳过。撤销仍返回 true，重试只返回 false。若先走到期回收，同一撤销路径也会计数却不补库存。",
+      "evidence": [
+        "Dispatch.java:39-50",
+        "Registry.java:23-26",
+        "Routing.java:9-22"
+      ]
+    },
+    {
+      "finding_index": 3,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "候选列表保留 A、B 顺序。两仓余量为 2、5 时申请 2 件均能通过过滤，max 选择 B 并扣成 3 件，A 仍有 2 件，违反优先使用首个足量仓的要求。",
+      "evidence": [
+        "Routing.java:13-16",
+        "Dispatch.java:31-34",
+        "Inventory.java:18-23"
+      ]
+    }
+  ]
+}

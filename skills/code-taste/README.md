@@ -10,7 +10,7 @@
 - **重构**　`使用 $code-taste 简化任务取消逻辑，保留超时和资源释放行为。`
 - **只读 CR**　`使用 $code-taste 只读审查这个 diff，沿用传入的 findings schema，只返回有具体后果的候选。`
 
-后续 CR 调用时传入本次变更、可访问的上下文和输出契约，允许按入口相对路径读取原则。若调用方只能传文本，需提供选中的原则正文。当前 Python Runner 尚未自动调用本 Skill。
+后续 CR 调用时传入本次变更、可访问的上下文和输出契约，允许按入口相对路径读取原则。若调用方只能传文本，需提供选中的原则正文。[CR Runner](../../README.md#code-taste-in-review) 在启用 Agent 时默认从固定快照选读本目录，语义审查先读标题和首段，独立复核按具体候选展开已选页面。可用 `--no-taste` 关闭。
 
 [研究记录与固定版本](references/sources.md) · [实施计划](../../docs/plans/code-taste.md) · [CSV 验证样例](evals/README.md) · [Phase 3 盲评报告](evals/benchmark/README.md)
 
@@ -32,7 +32,7 @@
 
 [八种模式决策指南](references/patterns/README.md)按实际问题选读，包含 C#、Java 和 Python 的简化方式、保留条件与验证案例。比如可以问「使用 $code-taste 判断这组 C# 委托是否应保留，先检查调用方和会话的生命周期」。
 
-Phase 3 的 Python 盲评对应 v0.1。[Phase 3.4 Java 编码与 CR 对照](evals/java-v04/README.md)评估了 v0.4 的显式使用，尚未评估 C# 专项。
+Phase 3 的 Python 盲评对应 v0.1。[Phase 3.4 Java 编码与 CR 对照](evals/java-v04/README.md)评估了 v0.4 的显式使用。[Phase 6 Java 与 C# CR 盲评](../../benchmarks/cr6/README.md)比较了 Runner 自动选页与关闭 Taste 两组，均命中 8/8，未观察到额外检出。[Phase 6.1](../../benchmarks/cr61/README.md) 加入历史补丁和两轮盲评，精简组比完整组节省 29.5% 的审查输入 token。
 
 ## 遇到什么问题，读哪条原则
 
