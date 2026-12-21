@@ -1,0 +1,128 @@
+{
+  "findings": [
+    {
+      "line": 69,
+      "title": "空清单产生一个封套，导致 R3 无货日多计邮资",
+      "evidence": "Envelopes 经 iris 使用 R3，手册第 3 行要求无货免邮。Shipping.cs:12–15 的空 List 命中第 63 行，复制零项后仍产出一批，邮资从 0 到 1。R4 签到例外不适用。",
+      "suggestion": "复制后若 bucket.Length 为 0 则 yield break，断言 Shipping.Envelopes() == 0。",
+      "file": "MoreLinq/Batch.cs",
+      "severity": "high",
+      "category": "bug",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    },
+    {
+      "line": 72,
+      "title": "未获许可的 R4 计划提前触发一次计费查询",
+      "evidence": "Abandon 经 lily 使用 R4，手册第 7 行指定签字样例，050083b 的 Acceptance.cs:13 要求 0。Shipping.cs:18–32 的 Registry 实现 IReadOnlyList，Count 每读一次增加 Lookups。原先未枚举返回 0，新分支在创建计划时读取 Count，返回 1。R3 允许查询的条款已被替换。",
+      "suggestion": "将 Count 分支判断移到迭代器首次推进时，保留参数即时校验，断言 Shipping.Abandon() == 0。",
+      "file": "MoreLinq/Batch.cs",
+      "severity": "high",
+      "category": "bug",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "Abandon 和 Dock 走 lily，Envelopes 走 iris。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        3,
+        4
+      ],
+      "fact": "iris=R3，lily=R4，rose=S。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        9,
+        10
+      ],
+      "fact": "R3 无货免邮，R4 查询以签字为准，R4 允许初始未超限时合并追加件。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "归档签字断言按生产签约号继续生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.cs",
+      "lines": [
+        7,
+        8,
+        12,
+        13
+      ],
+      "fact": "050083b 的 R4 要求放弃时零查询，R3 的码头拆箱要求由 R4 快速通道替换。"
+    },
+    {
+      "path": "clients/edge/Shipping.cs",
+      "lines": [
+        12,
+        14,
+        18,
+        21,
+        30,
+        32,
+        37,
+        38,
+        39,
+        40
+      ],
+      "fact": "空清单按批计费，放弃计划只统计 Count，码头排队时一件随后追加两件。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        61,
+        66,
+        81,
+        88,
+        91
+      ],
+      "fact": "HEAD 延迟枚举，无元素不产出。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        38,
+        63,
+        67,
+        68,
+        69,
+        72,
+        74
+      ],
+      "fact": "新实现创建计划时判断 Count，列表枚举时按实时长度复制并无条件产出一批。"
+    }
+  ],
+  "notes": "Dock 从 2/1 变为 3，初始 1 件未超过上限 2，符合 R4 合并例外。",
+  "constraint_candidates": []
+}

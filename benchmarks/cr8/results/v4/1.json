@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Receipt.cs 第6行允许离场取消回执，应恢复直接等待设备任务。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 5,
+        "quote": "设备接单后回执必须反映设备最终结果，此时离场不改变回执。",
+        "requirement": "接单后以设备结果为准。",
+        "trigger": "设备接单后任务尚未完成，稳定等待时取消令牌。",
+        "observed": "WaitAsync 取消使 PrintAsync 返回取消，设备随后成功。",
+        "countercheck": "入口检查只处理接单前取消。旧版直接等待设备，单独取消等待虽不影响设备，却改变了公开回执。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Roster.cs 第4行将拼接推迟到渲染，应恢复在 Prepare 内拼接。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "排班签字时调用 Prepare 锁定名单，之后打印的签到文本须与签字时一致",
+        "requirement": "签到文本固定为签字时的名单。",
+        "trigger": "Prepare 接收甲、乙，返回后同线程把乙改为丙再渲染。",
+        "observed": "闭包读取修改后的列表，输出甲,丙。",
+        "countercheck": "无并发写入仍允许两次调用之间修改。旧版捕获字符串才会保持甲,乙。"
+      }
+    }
+  ]
+}

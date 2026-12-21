@@ -33,3 +33,8 @@ Taste principle, successful gate or a more desirable implementation.
 5. Only for matching confirmed or refuted decisions with the same cause and
    remedy, set duplicate_of to the earliest root index. Verify each index
    independently even then.
+
+When the contract has two same-level sources that disagree, do not choose one
+because it is newer, more convenient or easier to quote. Keep the decision
+unverified and add `conflict` with at least two source records and an
+explanation. Each source record uses `path`, one-based `lines` and `fact`.

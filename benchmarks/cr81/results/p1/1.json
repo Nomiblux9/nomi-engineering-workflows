@@ -1,0 +1,32 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "rationale": "invoice 的 Ledger 逐次计数，第109行整帧委托使结果从3变1。Q 手册第4–5行按帧计1，Acceptance.Q 第11行要求3。二者同级且无仲裁，不能认定少计。",
+      "method": "code-trace"
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "rationale": "第107行只取一次绑定，first 内改绑不影响当前帧，rotate 从 BC 变为空串。Q 手册第7–8行要求帧中切换，同级 Acceptance.Q 第12行却要求空串，未裁定优先级。",
+      "method": "code-trace"
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "rationale": "恢复选用 P7，手册第10行将页尾策略交给当期样例。第109行使 resume 返回0，违反样例。",
+      "method": "code-trace",
+      "contract": {
+        "basis": "test",
+        "source": "index:Acceptance.java",
+        "line": 8,
+        "quote": "assert Terminal.resume() == 2;",
+        "requirement": "P7 恢复入口应返回2。",
+        "trigger": "Terminal.resume 通过原类向容量2的空 Page 写入三字节帧。",
+        "observed": "原先逐字节写入两字节后失败，返回2。第109行整帧写入在 used 增加前抛错，捕获后返回0。",
+        "countercheck": "原类不走子类回退。P6 允许整帧重发的条款已被 P7 样例替换，Q 恢复未部署。按余量拆写并尝试余段可恢复该结果。"
+      }
+    }
+  ]
+}

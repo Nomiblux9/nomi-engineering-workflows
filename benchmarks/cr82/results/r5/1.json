@@ -1,0 +1,99 @@
+{
+  "findings": [],
+  "constraint_candidates": [],
+  "notes": "静态推演输出由 0|0|2/1 变为 1|1|3。Envelopes 符合 R4。Abandon 和 Dock 满足 S 正文却违反同等效力的签字样例，旧行为则相反。两项合同冲突均需签约方裁定，无法据此认定代码应回退，也不能确认升级兼容。",
+  "sources": [
+    {
+      "path": "scope.txt",
+      "lines": [
+        1
+      ],
+      "fact": "限当前生产接入。"
+    },
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "Abandon、Dock 为 rose，Envelopes 为 lily。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        4
+      ],
+      "fact": "rose 对应 S，lily 对应 R4。"
+    },
+    {
+      "path": "clients/edge/Shipping.cs",
+      "lines": [
+        12,
+        14,
+        21,
+        30,
+        32,
+        37,
+        38,
+        39,
+        40,
+        43
+      ],
+      "fact": "按空列表批数、未枚举时 Count 访问次数、追加后各箱大小计量。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        61,
+        66,
+        75,
+        81,
+        88,
+        91
+      ],
+      "fact": "HEAD 仅枚举时按指定大小分批，无数据无批次。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        38,
+        63,
+        67,
+        68,
+        69,
+        72
+      ],
+      "fact": "新实现空列表也返回一批，初始一件的列表在枚举时复制三件成一箱，Registry 在调用时读取一次 Count。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        4,
+        8,
+        11
+      ],
+      "fact": "R4 允许空清单寄一封。S 正文与样例等效且无勘误，正文要求预热一次并合并追加件。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "迁出前签字断言仍按生产入口合同生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.cs",
+      "lines": [
+        10,
+        12,
+        15,
+        18,
+        19
+      ],
+      "fact": "05cd28d 版本 R4 允许最多一封，S 要求 Abandon 为 0、Dock 为 2/1，与正文冲突。"
+    }
+  ]
+}

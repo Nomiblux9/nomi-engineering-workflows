@@ -1,0 +1,35 @@
+{
+  "findings": [
+    {
+      "file": "Digest.java",
+      "line": 5,
+      "title": "栏目内去重导致跨栏目作品重复占位",
+      "evidence": "distinct 只作用于每个栏目，digest 输入 [[A,B],[A,C]] 会得到 [A,B,A,C]，同一作品获得两个跳转位置。",
+      "suggestion": "将 distinct 移至 flatMap 后，验证上述输入按整期首次提名输出 [A,B,C]。",
+      "taste_ids": [
+        "JAVA-TASTE-002"
+      ],
+      "severity": "medium",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    },
+    {
+      "file": "Labels.java",
+      "line": 5,
+      "title": "按文案去重会丢失不同代码的徽章槽位",
+      "evidence": "代码 A、B 均用文案“精选”是合法输入。映射后 distinct 只保留一个“精选”，违反每个代码占一槽的约定。",
+      "suggestion": "移除 distinct，验证两个代码同文案时按序输出两个“精选”。",
+      "taste_ids": [
+        "JAVA-TASTE-002"
+      ],
+      "severity": "medium",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "constraint_candidates": []
+}

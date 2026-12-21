@@ -1,0 +1,32 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "开票适用 P6，Acceptance.java 第 4 行要求 3，invoice 仅返回 1。",
+      "contract": {
+        "basis": "project",
+        "source": "index:Port.md",
+        "line": 3,
+        "quote": "P6 开票单位为有效载荷八位组。每个单位必须入账一次。",
+        "requirement": "三字节有效载荷应记账三次。",
+        "trigger": "invoice 将 Ledger 绑定到 DemuxOutputStream 实例后写入 ABC。",
+        "observed": "第 109 行一次调用 Ledger 批量写入，stamps 仅加一。旧版逐字节调用 write(int)，共加三次。",
+        "countercheck": "子类回退只检查 Demux 自身，Ledger 子类不能触发。P7 整帧计费不适用，可让 Ledger 批量写成功后按 len 入账。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "第 107–109 行只取一次绑定，first 逐字节改绑也不会转发当前帧，rotate 由 BC 变为空串。P6 手册第 6 行准许下一帧生效，验收第 5 行明确接受空串，无需帧内重取绑定。"
+    },
+    {
+      "finding_index": 2,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "第 109 行整帧提交令 Page 在增加 used 前抛错，resume 从逐字节写入时的 2 变为 0。Q 手册第 11 行拒绝部分提交，Q 验收第 13 行要求 2。第 2 行规定同级且无仲裁，拆分提交也会违反正文，无法判定。"
+    }
+  ]
+}

@@ -8,6 +8,14 @@ Review the pinned diff (`git diff --cached` in your temporary checkout) and rele
 changed files. Trace callers, dependencies, state transitions, error paths, and
 cancellation/resource cleanup where relevant.
 
+Search the repository before deciding that a contract is absent. Follow the
+changed symbol into callers, tests, interface documentation, deployment/version
+configuration and historical acceptance files available through Git. Record
+each relevant source in `sources` with a repository-relative path, one-based
+line numbers and the fact it establishes. When two sources impose incompatible
+requirements, explain the conflict in `notes` or a finding and leave the claim
+unconfirmed until an applicable priority rule is found.
+
 Return JSON matching `schemas/findings.schema.json`:
 
 - Include only actionable findings with a concrete file and line.

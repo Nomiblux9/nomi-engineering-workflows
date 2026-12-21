@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "display 直接返回 Editions.resolve 的结果。第5行先过滤会丢失最高版关闭授权的信息，恢复先取最大版本再检查授权即可。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "最高版本的授权关闭时整部作品立即退出，低版本版权标志可保留供审计。",
+        "requirement": "最高版关闭授权时展示结果必须为空。",
+        "trigger": "同一作品第1版 listed 为真，第2版为假。",
+        "observed": "过滤排除第2版后，max 选中第1版并返回。",
+        "countercheck": "旧版标志允许为真，仅供审计，不能覆盖整部作品退出的要求。原实现先选第2版再过滤，结果为空。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "section 直接调用 Ranking.first。第6行的代码次排序在截取名额前改变同分排位，移除该次排序即可恢复原顺序。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "档内顺序来自上游人工排位，名额不足按该排位依次分配。",
+        "requirement": "同分时按上游顺序分配名额。",
+        "trigger": "依次输入同为10分的 B、A，配额为1。",
+        "observed": "代码升序将 A 排到 B 前，limit(1) 只保留 A。",
+        "countercheck": "原有序流按分数稳定排序会保留 B 在前。新比较器对 A、B 返回非零，稳定排序无法保留人工排位。"
+      }
+    }
+  ]
+}

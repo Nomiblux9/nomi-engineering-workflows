@@ -17,6 +17,7 @@ import yaml
 from nomi_engineering_workflows.cli import main
 from nomi_engineering_workflows.adapters import AdapterError, AgentRequest, AgentResponse
 from nomi_engineering_workflows.engine import WorkflowError, load_manifest, merge_verification, run_review, workflow_dir
+from nomi_engineering_workflows.findings import prepare
 from nomi_engineering_workflows.instruments import InstrumentError, InstrumentRequest, InstrumentResponse
 
 
@@ -1004,6 +1005,39 @@ class EngineTests(unittest.TestCase):
         example = json.loads((wf / "examples/example-review.json").read_text())
         _, report = generate_report(example, self.out, wf)
         self.assertIn("example-project-gate", report.read_text())
+
+    def test_semantic_sources_survive_candidate_preparation(self):
+        finding = {
+            "severity": "medium", "line": 1, "title": "source trail",
+            "file": "src/app.py", "evidence": "trace", "suggestion": "check",
+            "sources": [{"path": "src/app.py", "lines": [1], "fact": "caller"}],
+        }
+        prepared = prepare(finding, "fake", {"by_file": {}}, self.repo)
+        self.assertEqual(prepared["sources"][0]["path"], "src/app.py")
+
+    def test_conflict_evidence_is_preserved_for_unverified_decision(self):
+        verification = {"verifications": [{
+            "finding_index": 0, "status": "unverified", "method": "code-trace",
+            "rationale": "same-level sources disagree",
+            "conflict": {"sources": [
+                {"path": "docs/api.md", "lines": [4], "fact": "allows"},
+                {"path": "tests/api_test.py", "lines": [9], "fact": "requires"},
+            ], "explanation": "No priority rule"},
+        }]}
+        result = merge_verification({"findings": [{"verification": {}}]}, verification)
+        self.assertEqual(result[0]["verification"]["conflict"]["sources"][1]["path"], "tests/api_test.py")
+
+    def test_invalid_conflict_evidence_is_warned(self):
+        warnings = []
+        result = merge_verification(
+            {"findings": [{"verification": {}}]},
+            {"verifications": [{"finding_index": 0, "status": "unverified",
+                                "method": "code-trace", "rationale": "conflict",
+                                "conflict": {"sources": [{"path": "a", "lines": [1], "fact": "x"}]}}]},
+            warnings=warnings,
+        )
+        self.assertEqual(result[0]["verification"]["status"], "unverified")
+        self.assertIn("invalid conflict evidence", " ".join(warnings))
 
 
 if __name__ == "__main__":

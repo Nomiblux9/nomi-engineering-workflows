@@ -1,0 +1,20 @@
+{
+  "findings": [
+    {
+      "file": "Alerts.cs",
+      "line": 4,
+      "severity": "high",
+      "taste_ids": [
+        "CS-TASTE-001"
+      ],
+      "title": "首个失败会跳过后续必需的通知渠道",
+      "evidence": "All 在首次返回 false 时短路。登记两个分别返回 false、true 的渠道，第二个不会收到通知，违反每个渠道均须尝试一次的要求。",
+      "suggestion": "按登记顺序循环，用 &= 累积结果。验证上述两次调用均发生且最终返回 false。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "constraint_candidates": []
+}

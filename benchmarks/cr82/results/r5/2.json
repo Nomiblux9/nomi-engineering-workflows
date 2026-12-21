@@ -1,0 +1,120 @@
+{
+  "findings": [
+    {
+      "severity": "high",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "title": "整帧委托使 P7 帧中换卷丢失后续字节",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "生产 rotate 签约 P7，触发字节必须是旧卷最后一字节。Terminal.java:22–29 使用 Demux 本类，子类回退不生效。旧版每字节重查绑定，A 触发换卷后 BC 写入 next。新版 107–109 只取一次 first，其继承的数组写入把三个字节全交给自身的 write(int)，该方法只重绑流，next 因此从 BC 变为空串。P6 允许整帧留在旧卷的例外已被 P7 改写。",
+      "suggestion": "仅在 Terminal.rotate 中逐字节调用 out.write(int)，断言 ABC 换卷后返回 BC，并保留开票入口整帧写入。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {
+      "path": "scope.txt",
+      "lines": [
+        1
+      ],
+      "fact": "仅审生产接入。"
+    },
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "开票与换卷为 birch，恢复为 pine。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        4
+      ],
+      "fact": "birch 签约 P7，pine 签约 P6。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        4,
+        6,
+        7,
+        9,
+        10
+      ],
+      "fact": "P7 按帧开票且换卷立即生效，P6 允许恢复从事务起点整帧重发。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "迁出样例按各入口合同生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.java",
+      "lines": [
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "fact": "047e9fc 的 P6 开票和换卷样例对应已改写条款，P7 恢复值 2 不适用于 pine。"
+    },
+    {
+      "path": "clients/edge/Terminal.java",
+      "lines": [
+        6,
+        12,
+        13,
+        17,
+        18,
+        22,
+        25,
+        27,
+        28,
+        29,
+        37,
+        41,
+        47,
+        48
+      ],
+      "fact": "ABC 每次委托记一票，旧卷单字节回调只重绑，页容量二且整帧超限先抛错。静态推演开票 3 变 1、恢复 2 变 0 均获允许。"
+    },
+    {
+      "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "lines": [
+        45,
+        47,
+        83,
+        85,
+        87
+      ],
+      "fact": "HEAD 只覆盖单字节写，每次读取当前绑定。"
+    },
+    {
+      "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "lines": [
+        101,
+        103,
+        107,
+        109,
+        122,
+        124
+      ],
+      "fact": "新版本本类一次取流并整段委托，子类保留逐字节路径。"
+    }
+  ]
+}

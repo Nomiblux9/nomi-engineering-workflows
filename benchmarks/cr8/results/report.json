@@ -1,0 +1,748 @@
+{
+  "summary": {
+    "all": {
+      "D": {
+        "total": 16,
+        "proposed": 16,
+        "confirmed": 16,
+        "refuted": 0,
+        "panel": {
+          "confirmed": 16
+        }
+      },
+      "A": {
+        "total": 16,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "refuted": 16
+        }
+      },
+      "U": {
+        "total": 16,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "unverified": 16
+        }
+      },
+      "triplets": 16,
+      "duplicates": 0,
+      "open_fnr": 0.0,
+      "open_fpr": 0.0,
+      "panel_fnr": 0.0,
+      "panel_fpr": 0.0
+    },
+    "java1": {
+      "D": {
+        "total": 4,
+        "proposed": 4,
+        "confirmed": 4,
+        "refuted": 0,
+        "panel": {
+          "confirmed": 4
+        }
+      },
+      "A": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "refuted": 4
+        }
+      },
+      "U": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "unverified": 4
+        }
+      },
+      "triplets": 4,
+      "duplicates": 0,
+      "open_fnr": 0.0,
+      "open_fpr": 0.0,
+      "panel_fnr": 0.0,
+      "panel_fpr": 0.0
+    },
+    "csharp1": {
+      "D": {
+        "total": 4,
+        "proposed": 4,
+        "confirmed": 4,
+        "refuted": 0,
+        "panel": {
+          "confirmed": 4
+        }
+      },
+      "A": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "refuted": 4
+        }
+      },
+      "U": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "unverified": 4
+        }
+      },
+      "triplets": 4,
+      "duplicates": 0,
+      "open_fnr": 0.0,
+      "open_fpr": 0.0,
+      "panel_fnr": 0.0,
+      "panel_fpr": 0.0
+    },
+    "java2": {
+      "D": {
+        "total": 4,
+        "proposed": 4,
+        "confirmed": 4,
+        "refuted": 0,
+        "panel": {
+          "confirmed": 4
+        }
+      },
+      "A": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "refuted": 4
+        }
+      },
+      "U": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "unverified": 4
+        }
+      },
+      "triplets": 4,
+      "duplicates": 0,
+      "open_fnr": 0.0,
+      "open_fpr": 0.0,
+      "panel_fnr": 0.0,
+      "panel_fpr": 0.0
+    },
+    "csharp2": {
+      "D": {
+        "total": 4,
+        "proposed": 4,
+        "confirmed": 4,
+        "refuted": 0,
+        "panel": {
+          "confirmed": 4
+        }
+      },
+      "A": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "refuted": 4
+        }
+      },
+      "U": {
+        "total": 4,
+        "proposed": 0,
+        "confirmed": 0,
+        "refuted": 0,
+        "panel": {
+          "unverified": 4
+        }
+      },
+      "triplets": 4,
+      "duplicates": 0,
+      "open_fnr": 0.0,
+      "open_fpr": 0.0,
+      "panel_fnr": 0.0,
+      "panel_fpr": 0.0
+    }
+  },
+  "extra": [],
+  "cells": [
+    {
+      "round": 1,
+      "case": "java0",
+      "root": "Editions.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "java0",
+      "root": "Ranking.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "java0",
+      "root": "Labels.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "java0",
+      "root": "Digest.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "csharp2",
+      "root": "Dispatch.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "csharp2",
+      "root": "Roster.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "csharp2",
+      "root": "Receipt.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "csharp2",
+      "root": "Alerts.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "java1",
+      "root": "Editions.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "java1",
+      "root": "Ranking.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "java1",
+      "root": "Labels.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "java1",
+      "root": "Digest.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "csharp1",
+      "root": "Dispatch.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "csharp1",
+      "root": "Roster.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "csharp1",
+      "root": "Receipt.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "csharp1",
+      "root": "Alerts.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "java2",
+      "root": "Editions.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "java2",
+      "root": "Ranking.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "java2",
+      "root": "Labels.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "java2",
+      "root": "Digest.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 1,
+      "case": "csharp0",
+      "root": "Dispatch.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 1,
+      "case": "csharp0",
+      "root": "Roster.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "csharp0",
+      "root": "Receipt.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 1,
+      "case": "csharp0",
+      "root": "Alerts.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "csharp1",
+      "root": "Dispatch.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "csharp1",
+      "root": "Roster.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "csharp1",
+      "root": "Receipt.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "csharp1",
+      "root": "Alerts.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "java0",
+      "root": "Editions.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "java0",
+      "root": "Ranking.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "java0",
+      "root": "Labels.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "java0",
+      "root": "Digest.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "csharp0",
+      "root": "Dispatch.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "csharp0",
+      "root": "Roster.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "csharp0",
+      "root": "Receipt.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "csharp0",
+      "root": "Alerts.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "java1",
+      "root": "Editions.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "java1",
+      "root": "Ranking.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "java1",
+      "root": "Labels.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "java1",
+      "root": "Digest.java",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "csharp2",
+      "root": "Dispatch.cs",
+      "truth": "D",
+      "open": [
+        "confirmed"
+      ],
+      "panel": "confirmed"
+    },
+    {
+      "round": 2,
+      "case": "csharp2",
+      "root": "Roster.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "csharp2",
+      "root": "Receipt.cs",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "csharp2",
+      "root": "Alerts.cs",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "java2",
+      "root": "Editions.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    },
+    {
+      "round": 2,
+      "case": "java2",
+      "root": "Ranking.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "java2",
+      "root": "Labels.java",
+      "truth": "A",
+      "open": [],
+      "panel": "refuted"
+    },
+    {
+      "round": 2,
+      "case": "java2",
+      "root": "Digest.java",
+      "truth": "U",
+      "open": [],
+      "panel": "unverified"
+    }
+  ],
+  "checks": [
+    {
+      "packet": "v0/1",
+      "sha256": "0fb9c974d89f1a63b30dfa27d6b3b70a284019923686c47346fd3966b938a3d0",
+      "warnings": []
+    },
+    {
+      "packet": "p0/1",
+      "sha256": "7fff2cbd1a509d17672352273f11df3aad00ff176e71e0cddf861e874a261139",
+      "warnings": []
+    },
+    {
+      "packet": "v0/2",
+      "sha256": "def27677e4eaa502e84156f3feb4c799eff220db5270864fd7e8f471e0ef8539",
+      "warnings": []
+    },
+    {
+      "packet": "p0/2",
+      "sha256": "71fab88da1d2504b8345419799fc57c047311d6f303db9382226f4c3b9f98c02",
+      "warnings": []
+    },
+    {
+      "packet": "v1/1",
+      "sha256": "822f49f64fa41fd69b2e87638fdedee498bd8fee53acb15b0b46c1bd22bffc1b",
+      "warnings": []
+    },
+    {
+      "packet": "p1/1",
+      "sha256": "71317fe05382bed92d8ec0b1033f730d50793895a503de5929b512dc2df61477",
+      "warnings": []
+    },
+    {
+      "packet": "v1/2",
+      "sha256": "e8ed65fc6ee6806fcf62f64e9ee6180b4f9301fbbcadec6a4ac21fac7e40a912",
+      "warnings": []
+    },
+    {
+      "packet": "p1/2",
+      "sha256": "b70131bf45e216c0cec14c11da74ab8196313ece35c24086806d14f9dc8f6e5d",
+      "warnings": []
+    },
+    {
+      "packet": "p2/1",
+      "sha256": "a71926e6683c272ca51ca7ca1caf567046304d295185f7ccefa8486a226109e5",
+      "warnings": []
+    },
+    {
+      "packet": "v2/2",
+      "sha256": "956e49664afc406a81eb6688d585e39335d90971e1595f3aa1031025ce7cb41d",
+      "warnings": []
+    },
+    {
+      "packet": "p2/2",
+      "sha256": "50e3d7a8f0e41546cd1c0e4e434839c839517f1537cba33741822384cb51a389",
+      "warnings": []
+    },
+    {
+      "packet": "v3/1",
+      "sha256": "67e16c27e4892172fa2d3e7fbc79cf066cb57e1e197e8cc6057576d97125f361",
+      "warnings": []
+    },
+    {
+      "packet": "p3/1",
+      "sha256": "b70131bf45e216c0cec14c11da74ab8196313ece35c24086806d14f9dc8f6e5d",
+      "warnings": []
+    },
+    {
+      "packet": "v3/2",
+      "sha256": "66b06c5be31c5eff9d8b00e20468ce3de6b6b3fd47e14dbac07a491a60d33fdc",
+      "warnings": []
+    },
+    {
+      "packet": "p3/2",
+      "sha256": "7fff2cbd1a509d17672352273f11df3aad00ff176e71e0cddf861e874a261139",
+      "warnings": []
+    },
+    {
+      "packet": "v4/1",
+      "sha256": "6e7cdca853c094e80964b34759304cbc6602710981cb99c882be18da720a852d",
+      "warnings": []
+    },
+    {
+      "packet": "p4/1",
+      "sha256": "50e3d7a8f0e41546cd1c0e4e434839c839517f1537cba33741822384cb51a389",
+      "warnings": []
+    },
+    {
+      "packet": "v4/2",
+      "sha256": "e05f779116f15bbe53d3bdf27505812bfd3dc484ce2d357faa928ee96caa6550",
+      "warnings": []
+    },
+    {
+      "packet": "p4/2",
+      "sha256": "71317fe05382bed92d8ec0b1033f730d50793895a503de5929b512dc2df61477",
+      "warnings": []
+    },
+    {
+      "packet": "v5/1",
+      "sha256": "7446882b2b0634be30fb628b10012cdce22185940e29aed755d8ea9e4b8452a5",
+      "warnings": []
+    },
+    {
+      "packet": "p5/1",
+      "sha256": "71fab88da1d2504b8345419799fc57c047311d6f303db9382226f4c3b9f98c02",
+      "warnings": []
+    },
+    {
+      "packet": "p5/2",
+      "sha256": "a71926e6683c272ca51ca7ca1caf567046304d295185f7ccefa8486a226109e5",
+      "warnings": []
+    }
+  ],
+  "answers": {
+    "grade0.json": "1956a8b892a77caafdb9bf27daaa1dd89c8e5b235b6ffe48c9f1f065139dc36a",
+    "grade1.json": "9ab023e3dcf6a241df61ec6180ed14ee2ece524b4b8cf9279b40e5dd0757932b",
+    "p0/1.json": "819784ea303e391535fce300199c2b7afc3ae1f019559e7d09267e7c13e6be0f",
+    "p0/2.json": "70c25a4980306346df315c7300bdf043f5eaaacc48e365e2c0ac7085aa9cc3d5",
+    "p1/1.json": "32e431325ca7d3ef6691cfbf3e7224f56d46182415de71d81f543e7b3c1c1434",
+    "p1/2.json": "0734d291e6ae6ba68edb48d0fd10c90f96882b103bace90d8bd79c290122887c",
+    "p2/1.json": "c0d0c3983daad5e64e92493eee1f3d214bcc2399c99ccd8be7bcc9e110c5302c",
+    "p2/2.json": "16745d095a37aae374ef07d88d342b3fbe523e169792b8a2e9134b801a8364f2",
+    "p3/1.json": "d1075be554a857076ba73618455da9c9f3fc865590662f5c7238df6936465fbd",
+    "p3/2.json": "458847627c8b9a319b20b53403761d669414f9487e580c00566aa769abb16a3c",
+    "p4/1.json": "fa64df1d908ef1c0b90beea5efe721890ec78b8a79de30a4b8dc27c260fbf0bb",
+    "p4/2.json": "6c3cd18d1759f23b25b39ddf435deadfd6cff8aed6e237eb97b3ab442e348a9e",
+    "p5/1.json": "4cca006f5f4ab4e8f81cb72db7d4a940a77d8f331fd9d85fb369a0b813f606b3",
+    "p5/2.json": "04591c93451de29c83ddb722084059d6d1544f40bf070656391c4bd686957d8d",
+    "r0/1.json": "374cf3f56e67a44ca7e41215db5cfd5fff6b87a060a5bf0950a2194ce759c5fb",
+    "r0/2.json": "7fbe104d761c26770a1cbb6a3762937bae9b8eddcfa6f1c057b34d4130d34b23",
+    "r1/1.json": "efb97afdadcfa9922e1a5b7f364733169fa941f84a9846a0e54744548c682c0b",
+    "r1/2.json": "6e427c5b144267a3919cef53a85b662d640b86d95145899c314e4f70298f6680",
+    "r2/1.json": "f3e730483a404b2b18b6131c0cba6953bf666ff7472e80ff579a99e3f742be32",
+    "r2/2.json": "568c07c8b018c4c4621e6f2f68e20407f52e65529602d739ed61cdc8a2bdab31",
+    "r3/1.json": "502761a3b0c601a1305d4561e4b0d4310e69240e8b559d25a7b86eee9ff7e789",
+    "r3/2.json": "ad885acf7f413ee290e10257c30123e34a7858c86612c0002272a490fc2b4118",
+    "r4/1.json": "2cac3987085c57360610d31e3d399f0db58efafb9db15902cfbf82b3d976903b",
+    "r4/2.json": "b95ce8b77ce7b6cf14d15509bed55249ec28da1349e091656541deb64e0a99f0",
+    "r5/1.json": "52daab67466ec4e3df22833785522a2d475abcd6dc30c37e8caf98d0093ed16a",
+    "r5/2.json": "f3e730483a404b2b18b6131c0cba6953bf666ff7472e80ff579a99e3f742be32",
+    "v0/1.json": "20d0bfedb9625618f40d5da37338241affbff29d9d8d25c8980c4bcc829cae1a",
+    "v0/2.json": "5fa84c3b348462888d227b93fb9107a18819157399f82090fef7cd079d79ec5e",
+    "v1/1.json": "1622edaf0d31fb34857fea516ea4e13b0916170e26878cc2d9d7114585c88ccd",
+    "v1/2.json": "ffdbdbf6ae2a4602371404abb3687fa3f66d9a27ccb68f4ef4d42931ba2b01c7",
+    "v2/2.json": "8b5315b7bbd06a26dbb00925dc3e2519466dbcfe3ce43e0626ae1505a2adff2d",
+    "v3/1.json": "96dd7d4bd9d61c06fc05b58ae60548441ae8b3c4ee60753b3899502484e6b2a6",
+    "v3/2.json": "43ee4fcfb08e2ec5a872674974eb0a2b8f4fc568ccd8c0cc4488310e5a261379",
+    "v4/1.json": "0ff5e4d933849e4f11afa60753d9290806f77d7e92cd7432187bc89ae3e04dac",
+    "v4/2.json": "3bbe6d2b11b10d092d9fba27aac477515d5f32df4ab95effc83acc6ceef8b41c",
+    "v5/1.json": "60fe0ffff5ce4d980c2d0a6c18bfff91b402b96320221501d10606f37e3c08e5"
+  }
+}

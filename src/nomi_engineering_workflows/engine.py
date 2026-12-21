@@ -450,6 +450,16 @@ def merge_verification(
                     finding["verification"].update(status="unverified", rationale=error)
                     continue
                 finding["verification"]["contract"] = verdict["contract"]
+            if isinstance(verdict.get("conflict"), dict):
+                conflict = verdict["conflict"]
+                sources = conflict.get("sources")
+                explanation = conflict.get("explanation")
+                if (not isinstance(sources, list) or len(sources) < 2
+                        or not all(isinstance(item, dict) for item in sources)
+                        or not isinstance(explanation, str) or not explanation.strip()):
+                    warnings.append(f"finding_index {index}: invalid conflict evidence")
+                else:
+                    finding["verification"]["conflict"] = conflict
             if "duplicate_of" in verdict:
                 finding["duplicate_of"] = verdict["duplicate_of"]
             if "evidence" in verdict:

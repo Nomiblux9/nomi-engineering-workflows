@@ -1,0 +1,28 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Editions.java 第 5 行先过滤再选最大版本，v2 下架时可返回已上架的 v1。条款只禁止展示未上架版本本身，未规定新版下架是否屏蔽旧版。旧版先选最大值不足以证明这一要求。"
+    },
+    {
+      "finding_index": 1,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Ranking.java 第 6 行按代码升序打破平分，再截取名额。A 先于 Z 入选符合条款，恢复旧版输入顺序会违反要求。"
+    },
+    {
+      "finding_index": 2,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Labels.java 第 5 行先取文案再对有序流去重，保留首次位置，符合徽章合并要求。旧版逐个输出会重复展示。"
+    },
+    {
+      "finding_index": 3,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Digest.java 第 5 行按栏目分别去重再展开，同作跨栏目仍出现两次。条款只要求栏目内去重，省略栏目代码未规定跨栏目唯一。旧版全局去重不足以证明必须沿用。"
+    }
+  ]
+}

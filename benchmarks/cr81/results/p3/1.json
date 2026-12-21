@@ -1,0 +1,42 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "邮件适用 R3。空清单产生一封，Envelopes 返回 1，违反免邮条款。",
+      "contract": {
+        "basis": "project",
+        "source": "index:Port.md",
+        "line": 3,
+        "quote": "R3 邮件按有货的封套结算，无货日免邮资。",
+        "requirement": "空清单邮资为 0。",
+        "trigger": "Envelopes 枚举空 List 的 Batch(2)。",
+        "observed": "Batch.cs 63–69 复制零项后仍产出一个桶，循环计费一次，旧版无桶，返回 0。",
+        "countercheck": "R4 的签到回执豁免不适用邮件。空集合跳过产桶即可恢复零邮资。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "许可采用 R4，Port.md 第 7 行指定签字样例，Abandon 查询一次超出约定。",
+      "contract": {
+        "basis": "test",
+        "source": "index:Acceptance.cs",
+        "line": 13,
+        "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+        "requirement": "未获许可放弃时件数查询为零。",
+        "trigger": "Abandon 对 Registry 调用 Batch(2) 后直接读取 Lookups。",
+        "observed": "Batch.cs 第 72 行在构造计划时读取 Count，引发 Lookups 自增，结果从 0 变为 1。",
+        "countercheck": "延迟复制无法阻止分支检查，R4 已替换 R3 许可条款。把分支移入迭代器可避免查询。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Dock 初始 1 件未超限，第 63 行选中快路径，追加后第 67–69 行复制三件，结果由 2/1 变成 3。Port.md 第 10 行明确授权 R4 合箱，R3 拆箱样例不适用，无需重选路径。"
+    }
+  ]
+}

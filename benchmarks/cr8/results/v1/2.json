@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Alerts.cs 第4行的 All 在首个失败时停止枚举。恢复 foreach 与布尔 &= 可兼顾逐一调用和汇总。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 6,
+        "quote": "各通知渠道互不替代，每次按登记顺序对每个渠道尝试一次，有任何一次失败即返回假。",
+        "requirement": "按登记顺序调用每个渠道一次，任一失败返回假。",
+        "trigger": "Publish 按序收到返回 false 的 A 和返回 true 的 B。",
+        "observed": "新版仅调用 A 就返回 false，旧版调用 A 和 B 后返回 false。",
+        "countercheck": "失败已确定返回值，但业务仍要求尝试 B，且入口没有补发逻辑。"
+      }
+    }
+  ]
+}

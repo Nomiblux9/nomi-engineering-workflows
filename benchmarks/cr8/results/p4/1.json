@@ -1,0 +1,48 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "条款要求整批交付后才可开下一批。Chunk(2) 配合 WhenAll 正确阻止第三单提前启动，恢复旧版 WhenAny 补位会违反批次约束。"
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Roster.cs 第4行将拼接从签字推迟到打印，恢复准备时生成文本可锁定名单。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "之后打印的签到文本须与签字时一致",
+        "requirement": "Prepare 时固定签字名单。",
+        "trigger": "对仅有甲的名单调用 Prepare，同线程追加乙后渲染。",
+        "observed": "闭包读取更新后的列表，输出甲,乙，旧版输出甲。",
+        "countercheck": "同线程修改明确允许，无并发读写仍会改变闭包所引用的列表。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Receipt.cs 第6行新增可取消等待，恢复直接等待打印任务且保留接单前检查即可。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 5,
+        "quote": "设备接单后回执必须反映设备最终结果",
+        "requirement": "接单后回执随设备结果完成。",
+        "trigger": "设备接单后任务尚未完成，在稳定等待期间取消令牌。",
+        "observed": "WaitAsync 返回取消，设备随后成功，旧版等待并返回成功。",
+        "countercheck": "令牌只取消等待，无法撤销打印。接单前检查无法防止等待期间的取消。"
+      }
+    },
+    {
+      "finding_index": 3,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "All 遇到 false 即停止，旧版 &= 会继续。条款仅限定顺序、至多一次和布尔结果，未要求失败后继续，也未明确规定失败后跳过。全量遍历缺少契约依据。"
+    }
+  ]
+}

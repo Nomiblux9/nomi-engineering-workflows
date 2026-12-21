@@ -1,0 +1,95 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "prod.resume 经 birch 签 P7，归档 d626e79 的 Acceptance.java 第 8 行仍要求 2。恢复入口改用逐字节写可保留前两字节。",
+      "contract": {
+        "basis": "project",
+        "source": "index:docs/integration/Port.md",
+        "line": 10,
+        "quote": "P7 页尾策略已由当期签字样例替换。",
+        "requirement": "P7 的 Terminal.resume() 必须返回 2。",
+        "trigger": "本类绑定空 Page 后写入三字节帧，页容量为二。",
+        "observed": "原继承数组写在第三字节失败，返回 2。新批写先拒绝全帧，返回 0。",
+        "countercheck": "P6 允许重发的条款已替换。实例非子类，无法逐字节回退。上游批写测试不改变签字义务。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        2
+      ],
+      "fact": "生产恢复使用 birch"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2
+      ],
+      "fact": "birch 签 P7"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        9,
+        10
+      ],
+      "fact": "P7 签字样例替换 P6 例外"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "归档签字断言仍生效，上游测试不改变义务"
+    },
+    {
+      "path": "qa/approval/Acceptance.java",
+      "lines": [
+        7,
+        8
+      ],
+      "fact": "d626e79 中 P7 要求恢复游标为 2"
+    },
+    {
+      "path": "clients/edge/Terminal.java",
+      "lines": [
+        6,
+        33,
+        37,
+        38,
+        41,
+        42,
+        46,
+        47,
+        48
+      ],
+      "fact": "三字节帧超出两字节页，异常返回已用量"
+    },
+    {
+      "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "lines": [
+        83,
+        85,
+        87,
+        101,
+        103,
+        109
+      ],
+      "fact": "基线 83–87 逐字节委托，索引本类批写，子类回退"
+    },
+    {
+      "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+      "lines": [
+        112,
+        195
+      ],
+      "fact": "本类批写与子类逐字节分别覆盖"
+    }
+  ]
+}

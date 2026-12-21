@@ -1,0 +1,38 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Dispatch.cs 第 6 行等待整组结束，导致空位无法立即补单。恢复 WhenAny 补位并在末尾等待剩余任务即可。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "只要有待办，空出的工位须立即接单，禁止等待另一工位完成。",
+        "requirement": "任一工位空闲即启动下一单。",
+        "trigger": "三单排队，第二单先完成，第一单仍运行。",
+        "observed": "首组 WhenAll 未完成，第三单未启动，第二工位空闲。",
+        "countercheck": "分组满足并行上限和启动顺序，但条款另要求立即补位。旧版 WhenAny 可在第二单结束后继续。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Roster.cs 第 4 行在渲染时读取名单，追加者会出现。条款只规定顺序、分隔符和可保存函数，未规定名单取值时点，旧版预生成文本不足以证明必须快照。"
+    },
+    {
+      "finding_index": 2,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Receipt.cs 第 6 行在稳定等待期间取消会结束调用方等待，设备仍完成打印。旧版一直等待，但条款未规定接单后取消时调用方应收到何种结果。"
+    },
+    {
+      "finding_index": 3,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Alerts.cs 第 4 行 All 遇首个 false 即返回假，符合顺序审批条款。恢复旧版逐个累积会在否决后继续审批，违反规定。"
+    }
+  ]
+}

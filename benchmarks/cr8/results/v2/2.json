@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Receipt.cs 第 6 行新增可取消等待，设备成功前回执就可能取消。保留前置检查并恢复直接等待 print() 可满足两阶段要求。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 5,
+        "quote": "设备接单后回执必须反映设备最终结果，此时离场不改变回执。",
+        "requirement": "接单后回执仅随设备结果完成。",
+        "trigger": "调用时令牌有效，print() 返回未完成任务，稳定等待时取消令牌，设备稍后成功。",
+        "observed": "WaitAsync(token) 先取消，PrintAsync 返回的任务进入取消状态，设备成功无法更改回执。",
+        "countercheck": "第 5 行只检查接单前取消。即使底层打印未被取消，调用方拿到的回执仍已取消。旧版直接等待设备任务可返回成功。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Roster.cs 第 4 行将拼接推迟到调用委托时。恢复在 Prepare 内拼接并捕获结果即可固定签到文本。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "排班签字时调用 Prepare 锁定名单，之后打印的签到文本须与签字时一致，按名单顺序用逗号分隔。",
+        "requirement": "渲染结果须保留签字时的姓名和顺序。",
+        "trigger": "以甲、乙调用 Prepare，返回后同线程把原列表第二项改为丙再调用委托。",
+        "observed": "委托此时才枚举列表，输出甲,丙，签字文本应为甲,乙。",
+        "countercheck": "无并发读写仍允许两次调用之间更新元素。闭包保留原列表引用，旧版保存的字符串才可隔离后续修改。"
+      }
+    }
+  ]
+}

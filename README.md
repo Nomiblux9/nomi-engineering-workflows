@@ -189,6 +189,11 @@ or unmatched citation on a confirmation leaves it unverified and records
 partial coverage. Inspect `review.json` for the effective decision and
 `verification.json` for the adapter response. Tool-only runs remain unverified.
 AI decisions never alter deterministic blockers or the gate verdict.
+The [Phase 8 blind benchmark](benchmarks/cr8/README.md) varies the business
+contract while keeping the Java and C# patches fixed. It measures both discovery
+and independent verification. [Phase 8.1](benchmarks/cr81/README.md) uses
+historical Commons IO and MoreLINQ patches with downstream callers, versioned
+acceptance tests and conflicting interface documentation.
 
 The report order is fixed: pstack-style orchestration strategy and scope →
 deterministic evidence → advisory findings → Constraint Candidates → blockers
@@ -354,3 +359,11 @@ Model-backed runs and external instruments remain environment-dependent.
 - No pstack Cursor skills bundled here; the pstack-style orchestration is a
   methodology reflected in steps and contract, not a dependency.
 - No project-specific business rules copied from AiTrust.
+
+### Phase 8.3
+
+CR 现在保留语义审查提交的证据来源，并支持复核阶段的结构化契约冲突记录。来源包含相对路径、行号和事实说明，非法冲突证据会产生复核警告。回归测试覆盖证据保留和冲突校验。
+
+### Phase 8.4
+
+[自主取证改进报告](PHASE84_REPORT.md)使用全新 Agent 和输入包验证 `sources` 保留、引用校验和契约冲突记录。12/12 自主答卷和 12/12 固定复核完成，9/12 自主答卷包含结构化来源。固定复核结果为 confirmed 12、refuted 10、unverified 14。盲判归因格式不足以支持稳定的冲突识别率，因此没有给出误报率和漏报率的伪精确估计。

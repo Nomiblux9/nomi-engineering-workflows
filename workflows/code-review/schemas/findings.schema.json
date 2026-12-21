@@ -30,6 +30,11 @@
         "line": { "type": "integer", "minimum": 1 },
         "title": { "type": "string", "minLength": 1 },
         "evidence": { "type": ["object", "string"], "description": "Code references or observations supporting the finding." },
+        "sources": {
+          "type": "array",
+          "description": "Sources independently searched by the reviewer. Paths are relative to the pinned tree or baseline.",
+          "items": { "$ref": "#/$defs/source" }
+        },
         "verification": {
           "type": "object",
           "required": ["method", "status"],
@@ -52,6 +57,16 @@
         "recommended_layer": { "enum": ["architecture", "types", "analyzer", "semgrep", "test", "ci", "docs"] },
         "priority": { "enum": ["P0", "P1", "P2", "P3"] },
         "description": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "source": {
+      "type": "object",
+      "required": ["path", "lines", "fact"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "lines": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 1 },
+        "fact": { "type": "string", "minLength": 1 }
       },
       "additionalProperties": true
     }

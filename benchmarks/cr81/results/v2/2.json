@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Port.md 第 9 行指定签字样例定义 R3 装箱边界。Batch.cs 第 63 行在排队时选定单箱分支，第 67–69 行枚举时未复查容量。此时复查并在超限时按原 size 分箱可恢复结果。",
+      "contract": {
+        "basis": "test",
+        "source": "index:Acceptance.cs",
+        "line": 8,
+        "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+        "requirement": "R3 码头入口须返回 2/1。",
+        "trigger": "Shipping.Dock 用一件货调用 Batch(2)，枚举前再追加两件。",
+        "observed": "旧版枚举时每两件分箱，返回 2/1。新版按最新数量复制三件且只产出一箱，返回 3。",
+        "countercheck": "追加发生在枚举开始前，未使活动枚举器失效。R4 快速通道允许合箱，但码头部署为 R3。"
+      }
+    }
+  ]
+}

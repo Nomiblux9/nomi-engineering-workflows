@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Dispatch.cs 第 5–6 行将前两单组成一批，必须等整批完成才能遍历下一批。恢复原先满员时用 WhenAny 移除已完成任务、末尾用 WhenAll 收尾的做法，可按序补位并等待全部完成。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "只要有待办，空出的工位须立即接单，禁止等待另一工位完成。",
+        "requirement": "有待办时任一工位空出即启动下一单。",
+        "trigger": "依次排入 A、B、C，B 先完成，A 仍在执行。",
+        "observed": "首批 WhenAll 仍等待 A，第二批的 C 尚未调用，B 的工位闲置。",
+        "countercheck": "分批满足并发上限和启动顺序，但条款另行明确要求立即补位。旧实现的 WhenAny 可在 B 完成时放行 C，无需等待 A。"
+      }
+    }
+  ]
+}

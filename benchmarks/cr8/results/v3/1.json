@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Alerts.cs 第4行的 All 在首次失败时短路。恢复原循环用 &= 累积即可保留全部调用和失败结果。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 6,
+        "quote": "各通知渠道互不替代，每次按登记顺序对每个渠道尝试一次，有任何一次失败即返回假。",
+        "requirement": "每个渠道按序尝试一次，任一失败返回假。",
+        "trigger": "登记两个依次返回假、真的渠道并调用 Publish。",
+        "observed": "首个渠道返回假后 All 直接返回假，第二个渠道未调用。",
+        "countercheck": "返回值正确仍不能免除后续通知。原循环的 &= 总会求值右侧，两个渠道均会调用。"
+      }
+    }
+  ]
+}

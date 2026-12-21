@@ -1,0 +1,32 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Ledger 整帧写入使开票从 3 变 1。Q 继承 P7 按帧计费，等效的 Acceptance.java:11 却要求 3。无仲裁，逐字节恢复 3 会与正文冲突。"
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "新路径一次取绑定，first 内改绑不影响余下写入，新卷从 BC 变空。Q 沿用 P7 要求 A 后切换，但同级 Acceptance.java:12 要求空卷。无仲裁，逐字节重取绑定会违反样例。"
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "整帧写入在提交前失败，恢复游标返回 0。按剩余空间拆分写入可恢复 P7 要求的 2。",
+      "contract": {
+        "basis": "test",
+        "source": "index:Acceptance.java",
+        "line": 8,
+        "quote": "assert Terminal.resume() == 2;",
+        "requirement": "Port.md 第 10 行指定 P7 签字样例决定页尾策略，恢复入口须返回 2。",
+        "trigger": "Terminal.resume 将三字节帧通过 DemuxOutputStream 实例写入容量为二的 Page。",
+        "observed": "新增批量委托使 Page 在增加 used 前抛异常，捕获后返回 0。旧版逐字节写入，第三字节失败时已提交两字节。",
+        "countercheck": "直接实例不会走子类兼容路径。P6 允许整帧重发的条款已被替换，Q 不适用于恢复入口。"
+      }
+    }
+  ]
+}

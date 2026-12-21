@@ -1,0 +1,48 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "display 先过滤使已关闭的最高版无法控制展示，应恢复先取最高版再检查授权。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "最高版本的授权关闭时整部作品立即退出",
+        "requirement": "最高版下架时返回空。",
+        "trigger": "同一作品 v1 可上架，v2 已下架。",
+        "observed": "resolve 过滤掉 v2，max 返回 v1。",
+        "countercheck": "旧版标志可供审计，不能据此回退展示。旧实现先取 v2 再过滤，结果为空。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "section 的代码次排序改变同分名额归属，应移除 thenComparing。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "档内顺序来自上游人工排位，名额不足按该排位依次分配。",
+        "requirement": "同分按输入次序分配配额。",
+        "trigger": "同分输入 Z、A，配额一。",
+        "observed": "代码升序把 A 提到首位，limit 仅保留 A。",
+        "countercheck": "稳定排序仅保留比较相等者的次序。新增比较区分 A 和 Z，原先仅比较分数可保留 Z 优先。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "badges 映射后去重确实合并相同文案，但条款仅限制展示内容，未要求每个标签各占一枚徽章，旧版数量不能证明该保证。"
+    },
+    {
+      "finding_index": 3,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "digest 在各栏目内按首次出现去重再顺序拼接，跨栏重复符合分别占位要求。旧版全局去重会漏掉后续栏目的推荐。"
+    }
+  ]
+}

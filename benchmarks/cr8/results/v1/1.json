@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Digest.java 第5行将全局集合换成栏目内去重。将 distinct 移到 flatMap 后可保留整期首现顺序。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 6,
+        "quote": "一次摘要只为每部作品分配一个跳转位置，使用整期最先遇到的提名顺序。",
+        "requirement": "整期按首次提名为每部作品分配唯一位置。",
+        "trigger": "Catalog.digest([[A,B],[A,C]])",
+        "observed": "两个栏目独立保留 A，合并得到 [A,B,A,C]，旧版为 [A,B,C]。",
+        "countercheck": "输入允许跨栏目重复，调用方直接返回结果，栏目内去重无法消除第二个 A。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Labels.java 第5行新增文案去重，删除 distinct 可恢复逐代码输出。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 5,
+        "quote": "徽章槽位按标签代码分配，每个代码占一个槽位，按接收次序输出对应文案。",
+        "requirement": "各标签按接收次序各占一槽。",
+        "trigger": "Catalog.badges 收到 (A,热门)、(B,热门)。",
+        "observed": "映射后两个热门被合为一个，旧版保留两个。",
+        "countercheck": "代码唯一并不保证文案唯一，条款允许同文案，调用方也未补回缺失槽位。"
+      }
+    }
+  ]
+}

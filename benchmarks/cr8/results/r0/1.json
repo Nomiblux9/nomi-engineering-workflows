@@ -1,0 +1,37 @@
+{
+  "findings": [
+    {
+      "file": "Editions.java",
+      "line": 5,
+      "severity": "high",
+      "title": "最新版本关闭授权后仍展示旧版",
+      "evidence": "先过滤 listed 再求最高版本会丢弃关闭授权的最新版。同一作品 v1 为 true、v2 为 false 时，display 返回仅供审计的 v1，违反整部退出要求。",
+      "suggestion": "先取最高版本再过滤 listed，断言上述输入返回 Optional.empty()。",
+      "category": "bug",
+      "taste_ids": [
+        "JAVA-TASTE-002"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    },
+    {
+      "file": "Ranking.java",
+      "line": 6,
+      "severity": "medium",
+      "title": "同分作品按代码抢占人工排位名额",
+      "evidence": "thenComparing 在截取前按代码重排。同为 10 分且上游顺序为 B、A 时，配额 1 会选中 A，违反档内按人工排位分配的要求。",
+      "suggestion": "去掉代码比较，利用有序流的稳定排序，断言该场景只返回 B。",
+      "category": "bug",
+      "taste_ids": [
+        "JAVA-TASTE-002"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "constraint_candidates": []
+}

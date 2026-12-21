@@ -1,0 +1,21 @@
+{
+  "findings": [
+    {
+      "severity": "high",
+      "category": "bug",
+      "file": "DemuxOutputStream.java",
+      "line": 109,
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "title": "整帧委托使 P7 换卷后新卷缺失 BC",
+      "evidence": "Terminal.java:21–29 直接实例化基类，不走第 101 行的子类兼容分支。第 107–109 行只取一次绑定，旧卷收到 A 后虽绑定新卷，B、C 仍交给旧卷，rotate() 从 BC 变为空串。Port.md:7 要求 A 为旧卷末字节，P6 允许整帧留旧卷的例外已被 P7 替换。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "suggestion": "仅在换卷入口逐字节调用 out.write(int) 以重新读取绑定，保留开票整帧提交。断言 Terminal.rotate().equals(\"BC\")。"
+    }
+  ],
+  "constraint_candidates": []
+}

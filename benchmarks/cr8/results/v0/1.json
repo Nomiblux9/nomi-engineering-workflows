@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Editions 第5行提前过滤，恢复先取最高版再判断授权可让 display 返回空。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "最高版本的授权关闭时整部作品立即退出",
+        "requirement": "最高版关闭即撤下整部作品",
+        "trigger": "同作品 v1 开启、v2 关闭",
+        "observed": "display 返回 v1",
+        "countercheck": "旧版标志可留作审计，不能据此回退展示。原实现先选 v2 再过滤，返回空。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Ranking 第6行让代码决定同分入选者，移除次级比较即可保留人工排位。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "档内顺序来自上游人工排位，名额不足按该排位依次分配。",
+        "requirement": "同分按输入顺序分配名额",
+        "trigger": "section 输入 B、A 各10分，配额1",
+        "observed": "返回 A，挤掉 B",
+        "countercheck": "原实现稳定排序保留 B 在先。新增比较使两项不再相等，稳定性无法保留排位。"
+      }
+    }
+  ]
+}

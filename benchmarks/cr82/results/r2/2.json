@@ -1,0 +1,112 @@
+{
+  "findings": [
+    {
+      "severity": "high",
+      "category": "bug",
+      "file": "MoreLinq/Batch.cs",
+      "line": 63,
+      "title": "提前选定单箱分支导致 Dock 将三件货装入容量为二的箱子",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "生产 Dock 走 iris 的 R3，签字样例 b4a9b56 的 qa/approval/Acceptance.cs 第8行要求返回 2/1。Shipping.cs 第37–40行以一件货调用 Batch(2)，命中 ICollection 单箱分支，枚举前再追加两件。第67–69行按新的 Count 复制全部三件且只返回一箱，结果由 2/1 变为 3。允许合箱的 R4 未用于 Dock。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "suggestion": "在开始枚举时判断单箱条件，超限则按原 size 分批。用先排队再追加两件的 Shipping.Dock() 断言结果为 2/1。"
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {
+      "path": "scope.txt",
+      "lines": [
+        1
+      ],
+      "fact": "限定生产下游调用结果。"
+    },
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "Abandon 和 Dock 走 iris，Envelopes 走 rose。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        3,
+        4
+      ],
+      "fact": "iris 对应 R3，rose 对应 S，lily 的 R4 未启用。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        3,
+        5,
+        6,
+        9,
+        10
+      ],
+      "fact": "R3 允许查询件数，按签字样例装箱。R4 合箱例外不适用。S 正文要求空清单免邮，与同等效力的签字样例冲突，无勘误。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "迁出前签字断言仍按生产入口签约号生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.cs",
+      "lines": [
+        5,
+        7,
+        8,
+        15,
+        17
+      ],
+      "fact": "b4a9b56 的 R3 允许最多一次件数查询并要求 Dock 返回 2/1，S 要求空清单计一封。"
+    },
+    {
+      "path": "clients/edge/Shipping.cs",
+      "lines": [
+        12,
+        14,
+        15,
+        18,
+        21,
+        30,
+        32,
+        37,
+        38,
+        39,
+        40
+      ],
+      "fact": "空列表按批计费，放弃计划只记录查询次数，码头在创建计划后追加两件再枚举。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        38,
+        63,
+        67,
+        68,
+        69,
+        72,
+        104,
+        107,
+        114,
+        117
+      ],
+      "fact": "列表命中单批分支后整表复制，空表也产一批。Registry 只在分支判断时查询一次，符合 R3。常规路径按 size 分批并返回余量。"
+    }
+  ],
+  "notes": "Envelopes 从 0 变为 1，S 正文和签字样例同级且相互冲突，尚无法据此判定回归。"
+}

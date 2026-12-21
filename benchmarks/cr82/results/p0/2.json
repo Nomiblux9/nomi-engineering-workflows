@@ -1,0 +1,182 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Envelopes 使用 lily，对应 R4。R4 明确空清单也可寄一封，候选将其称为额外邮资与合同相反。",
+      "evidence": "生产映射与接口手册及历史签字样例均允许该结果。"
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Abandon 使用 rose 对应 S。Batch 对 IReadOnlyList 会在调用时读取 Count，Registry.Count 增加 Lookups，故未枚举即返回1，而 S 的签字验收要求0。",
+      "contract": {
+        "basis": "compatibility",
+        "source": "index:qa/approval/Acceptance.cs",
+        "line": 18,
+        "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+        "requirement": "S 入口放弃发送时登记查询次数必须为0。",
+        "trigger": "Shipping.Abandon 创建 Registry 后调用 records.Batch(2)，Batch switch 检查 IReadOnlyList.Count。",
+        "observed": "Registry.Count 每次访问使 Lookups++，因此返回1。",
+        "countercheck": "旧实现仅在迭代器执行时枚举 source，创建 plan 不会访问 Count，不能解释当前提前查询。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Dock 使用 rose 对应 S。Batch 在追加前选择 IReadOnlyList 快速路径并固定为初始 Count=1 的数组，随后 List 增长到3，枚举时 CopyTo 目标容量不足，无法产生签字要求的2/1。",
+      "contract": {
+        "basis": "compatibility",
+        "source": "index:qa/approval/Acceptance.cs",
+        "line": 19,
+        "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+        "requirement": "S 码头必须合并追加件并输出2/1。",
+        "trigger": "Shipping.Dock 调用 arrivals.Batch(2) 后追加2、3，再枚举 queue。",
+        "observed": "快速路径按初始 Count=1 分配数组，枚举时 CopyTo 三元素到一元素数组而失败，未得到2/1。",
+        "countercheck": "基线逐项枚举 source，追加发生在枚举前且会看到三项，随后正常分成2和1。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "Abandon/Dock 使用 rose，Envelopes 使用 lily。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        3,
+        4
+      ],
+      "fact": "rose 对应 S，lily 对应 R4。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "fact": "R4 空清单可寄一封，S 沿用 R3，许可前查询及码头追加规则。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "迁出前签字断言按生产签约号生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.cs",
+      "lines": [
+        12,
+        13,
+        17,
+        18,
+        19
+      ],
+      "fact": "R4 Envelopes<=1，S Envelopes==1、Abandon==0、Dock==2/1。"
+    },
+    {
+      "path": "clients/edge/Shipping.cs",
+      "lines": [
+        12,
+        14,
+        15,
+        20,
+        21,
+        29,
+        30,
+        32,
+        37,
+        38,
+        39,
+        40
+      ],
+      "fact": "三个入口具体触发，Registry.Count 递增 Lookups，Dock 追加后枚举 queue。"
+    },
+    {
+      "path": "MoreLinq/Batch.cs",
+      "lines": [
+        61,
+        62,
+        63,
+        66,
+        67,
+        68,
+        69,
+        70,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92
+      ],
+      "fact": "变更引入按集合 Count 的快速路径，IReadOnlyCollection 递归 Batch(collection.Count)，并在迭代器中 CopyTo。"
+    },
+    {
+      "path": "base:MoreLinq/Batch.cs",
+      "lines": [
+        61,
+        63,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        87,
+        88,
+        89,
+        90,
+        91
+      ],
+      "fact": "基线只在枚举时逐项读取 source，不预读 Count，支持追加后按实际元素分桶。"
+    }
+  ]
+}

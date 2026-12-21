@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "部署指定开票使用 P6，Acceptance.java:4 要求 invoice() 返回 3。升级后返回 1。将 Terminal.java:13 的批量写成功计数改为 stamps += len 可恢复该结果。",
+      "contract": {
+        "basis": "project",
+        "source": "index:Port.md",
+        "line": 3,
+        "quote": "P6 开票单位为有效载荷八位组。每个单位必须入账一次。",
+        "requirement": "P6 的三字节帧必须记账 3 个单位。",
+        "trigger": "Terminal.java:6–18 的 invoice() 将 Ledger 绑定到直接实例化的 DemuxOutputStream，调用 out.write(frame) 写入 ABC。",
+        "observed": "旧版继承的数组写逐字节触发 Ledger.write(int) 三次。新版 DemuxOutputStream.java:109 一次调用 Ledger 的批量重载，写入三字节后只递增一次，invoice() 返回 1。",
+        "countercheck": "第 101 行的逐字节兼容分支仅适用于 DemuxOutputStream 子类，此处不进入。上游测试允许批量委托，但开票未采用 P7 的整帧计费规则。"
+      }
+    }
+  ]
+}

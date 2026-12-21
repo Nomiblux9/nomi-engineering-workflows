@@ -23,6 +23,15 @@
               "trigger": { "type": "string" },
               "observed": { "type": "string" },
               "countercheck": { "type": "string" }
+              ,"conflict": {
+                "type": "object",
+                "required": ["sources", "explanation"],
+                "properties": {
+                  "sources": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/source" } },
+                  "explanation": { "type": "string", "minLength": 1 }
+                },
+                "additionalProperties": true
+              }
             }
           },
           "duplicate_of": { "type": "integer", "minimum": 0 },
@@ -36,5 +45,17 @@
       }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["path", "lines", "fact"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "lines": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 1 },
+        "fact": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
 }

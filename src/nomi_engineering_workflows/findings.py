@@ -13,8 +13,14 @@ def prepare(finding: dict, source: str, taste: dict, checkout: Path) -> dict:
         raise ValueError("Invalid advisory finding")
     if not isinstance(item.get("rule_id"), str):
         item.pop("rule_id", None)
-    for key in ("contract", "candidate_indices", "sources", "rule_ids", "observations", "duplicate_of"):
+    for key in ("contract", "candidate_indices", "rule_ids", "observations", "duplicate_of"):
         item.pop(key, None)
+    reported_sources = item.get("sources")
+    if reported_sources is not None:
+        if not isinstance(reported_sources, list):
+            item.pop("sources", None)
+        else:
+            item["sources"] = [source for source in reported_sources if isinstance(source, dict)]
     item["source_tool"] = source
     check = item.get("verification", {}).get("test")
     if isinstance(check, str):

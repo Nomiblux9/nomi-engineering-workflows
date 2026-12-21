@@ -1,0 +1,21 @@
+{
+  "findings": [
+    {
+      "file": "Dispatch.cs",
+      "line": 6,
+      "severity": "medium",
+      "title": "分组等待使空闲工位无法立即接单",
+      "evidence": "Chunk(2) 后逐组等待 WhenAll。若 A、B 已启动且 B 先完成，C 仍须等 A 完成，违反有待办时禁止等待另一工位的明确要求。",
+      "suggestion": "保留最多两个在途任务，满员时用 WhenAny 移除完成项并按序补位，最后等待全部完成。用可控任务断言 B 完成后、A 释放前 C 已启动。",
+      "category": "bug",
+      "taste_ids": [
+        "CS-TASTE-005"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    }
+  ],
+  "constraint_candidates": []
+}

@@ -1,0 +1,48 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "display 先筛选会丢掉最高版下架信号，应恢复先取最高版再验授权。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 3,
+        "quote": "最高版本的授权关闭时整部作品立即退出",
+        "requirement": "最高版关闭时返回空。",
+        "trigger": "同一作品 v1 上架、v2 下架。",
+        "observed": "Editions 第5行排除 v2，第6行返回 v1，旧实现返回空。",
+        "countercheck": "低版标志仅供审计，display 直接返回结果，没有再次核验。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "section 在截断前按代码打破同分，应删除次级比较。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 4,
+        "quote": "档内顺序来自上游人工排位，名额不足按该排位依次分配。",
+        "requirement": "同分按输入排位分配名额。",
+        "trigger": "Z、A 依次输入，均为5分，名额1。",
+        "observed": "Ranking 第6行将 A 排在前面，第7行仅保留 A，旧实现保留 Z。",
+        "countercheck": "稳定排序仅保留比较相等者的次序，代码唯一使同分两项比较不等。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Labels 按文案去重会把旧版两个同名徽章合成一个。条款只限定显示内容，未约定每个代码必须对应一个徽章，缺少逐项输出依据。"
+    },
+    {
+      "finding_index": 3,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "Digest 在各栏目内去重后顺序展开，两栏各提名 A 应输出两次。恢复旧版全局去重会违反各栏目独立占位的要求。"
+    }
+  ]
+}

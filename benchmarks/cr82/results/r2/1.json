@@ -1,0 +1,126 @@
+{
+  "findings": [
+    {
+      "severity": "high",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "title": "批量写入固定了旧卷，生产换卷后丢失帧尾 BC",
+      "taste_ids": [
+        "TASTE-05",
+        "JAVA-TASTE-002"
+      ],
+      "evidence": "prod 的 rotate 经 birch 使用 P7，Port.md 第7行规定触发字节必须是旧卷最后一字节。Terminal.rotate() 用原类写 ABC，旧版逐字节重新查绑定，A 触发切换后新卷收到 BC。新版第107–109行一次取出 first，其继承的数组写入在 first 上循环，即使重新绑定也不会把 BC 送到 next，返回空串。子类回退不适用，允许整帧留在原卷的 P6 未用于此入口。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "suggestion": "在 rotate 入口逐字节调用 out.write(int)，对 ABC 断言 Terminal.rotate() 返回 BC。"
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {
+      "path": "scope.txt",
+      "lines": [
+        1
+      ],
+      "fact": "仅审查当前生产业务接入。"
+    },
+    {
+      "path": "ops/sites/prod.ini",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "fact": "开票和换卷走 birch，恢复走 pine。"
+    },
+    {
+      "path": "ops/channels.csv",
+      "lines": [
+        2,
+        3,
+        4
+      ],
+      "fact": "birch=P7，pine=P6，Q 所属 oak 未启用。"
+    },
+    {
+      "path": "docs/integration/Port.md",
+      "lines": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        9,
+        10
+      ],
+      "fact": "P7 按整帧开票且帧中即时换卷，P6 恢复允许回到起点。"
+    },
+    {
+      "path": "qa/README.md",
+      "lines": [
+        1
+      ],
+      "fact": "历史断言按入口签约版本生效。"
+    },
+    {
+      "path": "qa/approval/Acceptance.java",
+      "lines": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13
+      ],
+      "fact": "047e9fc 中 P6 无恢复断言，P7 只约束恢复，Q 不适用。"
+    },
+    {
+      "path": "clients/edge/Terminal.java",
+      "lines": [
+        6,
+        9,
+        12,
+        13,
+        17,
+        18,
+        22,
+        25,
+        27,
+        28,
+        29,
+        37,
+        41,
+        47,
+        48
+      ],
+      "fact": "ABC 帧开票由3次变1次符合 P7，换卷后新卷由 BC 变空，恢复由2变0符合 P6。"
+    },
+    {
+      "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "lines": [
+        101,
+        103,
+        107,
+        109,
+        122,
+        124
+      ],
+      "fact": "原类批写只查一次绑定，子类保留逐字节查绑定。"
+    },
+    {
+      "path": "src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+      "lines": [
+        149,
+        150,
+        153
+      ],
+      "fact": "空写不再委托，三个业务入口均未使用此类。"
+    }
+  ]
+}

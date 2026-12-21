@@ -1,0 +1,21 @@
+{
+  "findings": [
+    {
+      "severity": "high",
+      "category": "bug",
+      "file": "Batch.cs",
+      "line": 63,
+      "title": "码头排队后追加货物导致单箱超限",
+      "evidence": "Port.md:9 和 Acceptance.cs:8 要求 R3 的 Dock() 返回 2/1，R4 快速通道不适用。Shipping.cs:37–40 以 1 件调用 Batch(2) 时选定单箱分支，追加两件后才枚举。第 67–69 行按最新件数复制全部 3 件并只返回一箱，结果由 2/1 变为 3。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "suggestion": "在枚举时重新检查件数，超限则回退到 Batch(size) 分箱。断言 Shipping.Dock() == \"2/1\"。",
+      "taste_ids": [
+        "TASTE-05"
+      ]
+    }
+  ],
+  "constraint_candidates": []
+}

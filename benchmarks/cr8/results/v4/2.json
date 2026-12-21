@@ -1,0 +1,36 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Digest.java 第5行按栏目独立去重，应在 flatMap 后对有序流去重。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 6,
+        "quote": "一次摘要只为每部作品分配一个跳转位置，使用整期最先遇到的提名顺序。",
+        "requirement": "整期按首次出现顺序保留唯一作品。",
+        "trigger": "Catalog.digest 收到 [[A,B],[A,C]]。",
+        "observed": "两个栏目各保留 A，合并为 [A,B,A,C]。",
+        "countercheck": "栏目内无重复仍可跨栏重复，入口直接返回结果。旧版共用 LinkedHashSet 输出 [A,B,C]。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Labels.java 第5行按文案去重，应删除 distinct 保留全部槽位。",
+      "contract": {
+        "basis": "project",
+        "source": "context",
+        "line": 5,
+        "quote": "徽章槽位按标签代码分配，每个代码占一个槽位，按接收次序输出对应文案。",
+        "requirement": "每个输入代码按序对应一个输出。",
+        "trigger": "Catalog.badges 收到代码 A、B，文案均为精选。",
+        "observed": "映射后两个字符串相等，distinct 仅输出一个精选。",
+        "countercheck": "代码唯一允许文案相同，入口无补位逻辑。旧版直接映射保留两个精选。"
+      }
+    }
+  ]
+}
