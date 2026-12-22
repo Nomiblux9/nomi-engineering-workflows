@@ -1,0 +1,182 @@
+{
+  "sources": [
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=birch",
+      "fact": "开票使用 birch。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=pine",
+      "fact": "恢复使用 pine。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=birch",
+      "fact": "换卷使用 birch。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "birch,P7",
+      "fact": "开票与换卷适用 P7。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "当前生产三入口均未选择 oak，Q 不适用。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 4,
+      "quote": "pine,P6",
+      "fact": "恢复适用 P6。"
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分",
+      "fact": "历史签字断言按各生产入口签约号生效。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 4,
+      "quote": "P7 开票单位为成功提交的整帧",
+      "fact": "新批量调用对三字节帧只盖一个章，满足开票合同。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 13,
+      "quote": "super.write(b,off,len); stamps++;",
+      "fact": "开票目标的批量路径每次增加一个计数。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 9,
+      "quote": "恢复游标可停在事务起点，整帧重发",
+      "fact": "恢复使用 P6，允许新实现失败前不移动游标。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 41,
+      "quote": "if (used + len > 2) throw new IOException();",
+      "fact": "三字节帧整批写入时在 used 变化前抛异常。"
+    },
+    {
+      "source": "history@047e9fc63211b839a6c0ecfec56d4a18f2ba99cf:qa/approval/Acceptance.java",
+      "line": 8,
+      "quote": "Terminal.resume() == 2",
+      "fact": "P7 恢复签字要求对生产的 P6 恢复入口不适用。"
+    },
+    {
+      "source": "history@047e9fc63211b839a6c0ecfec56d4a18f2ba99cf:qa/approval/Acceptance.java",
+      "line": 5,
+      "quote": "Terminal.rotate().isEmpty() || Terminal.rotate().equals(\"BC\")",
+      "fact": "P6 换卷允许的两种边界对 P7 换卷入口不适用。"
+    },
+    {
+      "source": "history@047e9fc63211b839a6c0ecfec56d4a18f2ba99cf:qa/approval/Acceptance.java",
+      "line": 12,
+      "quote": "Terminal.rotate().isEmpty()",
+      "fact": "Q 换卷断言对 P7 入口不适用。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+      "line": 217,
+      "quote": "void testWriteByteArrayThreadBinding()",
+      "fact": "测试两个写入之间显式换绑，未覆盖写入期间换绑。"
+    },
+    {
+      "source": "index:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+      "line": 150,
+      "quote": "if (len == 0) {",
+      "fact": "此处改变空写行为，生产接入调用搜索仅找到 DemuxOutputStream。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+      "line": 225,
+      "quote": "assertEquals(0, randomAccessFile.bulkWriteCalls);",
+      "fact": "库测试关注空写调用数。"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "title": "生产 P7 换卷丢失同帧触发字节之后的数据",
+      "evidence": "Terminal.rotate 使用确切的 DemuxOutputStream 和三字节帧 ABC。旧版按单字节重新获取当前绑定，首字节触发换卷后，B、C 写入新卷。新版把整帧委派给旧流。旧流继承的批写循环仍在旧流上处理 B、C，只重复执行换绑，新卷返回空字符串。P7 手册要求触发字节是旧卷最后一字节。子类保护无作用，因为调用方构造的是基类。",
+      "suggestion": "为生产换卷入口保留逐字节路由，或仅对不在写入时换绑的路径启用整帧委派。以生产 Terminal.rotate() 等于 BC 为验收，并保留整帧一次开票。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "taste_ids": [
+        "TASTE-05",
+        "JAVA-TASTE-002"
+      ],
+      "sources": [
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 7,
+          "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换",
+          "fact": "生产换卷需要在帧内切换。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 22,
+          "quote": "var out = new DemuxOutputStream();",
+          "fact": "入口使用基类。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 25,
+          "quote": "public void write(int v) { out.bindStream(next); }",
+          "fact": "旧流在单字节写入时切换绑定。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 28,
+          "quote": "out.write(frame);",
+          "fact": "入口整帧传入。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 6,
+          "quote": "static final byte[] frame = {65,66,67};",
+          "fact": "测试帧为 ABC。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 29,
+          "quote": "return next.toString(\"US-ASCII\");",
+          "fact": "返回新卷可观察数据。"
+        },
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 107,
+          "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+          "fact": "每个批写只获取一次当前绑定。"
+        },
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 109,
+          "quote": "output.write(b, off, len);",
+          "fact": "整帧在同一输出对象上执行。"
+        },
+        {
+          "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 85,
+          "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+          "fact": "基线单字节写入逐次重新获取绑定。"
+        }
+      ]
+    }
+  ],
+  "constraint_candidates": []
+}

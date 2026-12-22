@@ -177,7 +177,8 @@ needs an independent `contract` record. The verifier specifies the requirement,
 trigger, observed outcome, counterexample checked, and supporting citation.
 Allowed bases are API, project specification, test, caller reliance, invariant
 and compatibility. Use the one-based line in the supplied trimmed `context`,
-`index:relative/path` for the pinned tree or `base:relative/path` for its baseline.
+`index:relative/path` for the pinned tree, `base:relative/path` for its baseline,
+or `history@<full-commit-id>:relative/path` for a commit in the baseline's history.
 The quote must be an exact substring of the cited line. See the
 [verification instructions](workflows/code-review/steps/04-verify.md).
 
@@ -188,6 +189,10 @@ is refuted. A valid unverified decision counts as completed review. A missing
 or unmatched citation on a confirmation leaves it unverified and records
 partial coverage. Inspect `review.json` for the effective decision and
 `verification.json` for the adapter response. Tool-only runs remain unverified.
+Semantic review can supply structured evidence citations at the review and
+finding levels. The runner validates each citation and records invalid entries
+as partial coverage. An unresolved conflict includes two distinct verified
+citations and an explanation. Its effective decision is `unverified`.
 AI decisions never alter deterministic blockers or the gate verdict.
 The [Phase 8 blind benchmark](benchmarks/cr8/README.md) varies the business
 contract while keeping the Java and C# patches fixed. It measures both discovery

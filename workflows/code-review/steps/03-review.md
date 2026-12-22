@@ -8,13 +8,19 @@ Review the pinned diff (`git diff --cached` in your temporary checkout) and rele
 changed files. Trace callers, dependencies, state transitions, error paths, and
 cancellation/resource cleanup where relevant.
 
-Search the repository before deciding that a contract is absent. Follow the
-changed symbol into callers, tests, interface documentation, deployment/version
-configuration and historical acceptance files available through Git. Record
-each relevant source in `sources` with a repository-relative path, one-based
-line numbers and the fact it establishes. When two sources impose incompatible
-requirements, explain the conflict in `notes` or a finding and leave the claim
-unconfirmed until an applicable priority rule is found.
+Start with the staged diff and follow changed symbols into their actual
+consumers with repository search. Trace the active deployment to its version
+mapping, consult applicable manuals and tests, and check Git history when a
+current file refers to archived acceptance criteria. For example, use
+`git log --all -- <path>` and `git show <commit>:<path>`. Include the sources
+used even when there are no findings. Each citation has `source`, `line`,
+`quote` and `fact`. Use `index:path`, `base:path`, `context`, or
+`history@<full-commit-id>:path` for an ancestor of the baseline. Line numbers
+start at 1 and the quote must be an exact substring of the cited line.
+If two simultaneously applicable requirements disagree and their precedence
+cannot be resolved, submit an unverified finding with a `conflict` object.
+Supply two distinct citations and explain the incompatible outcomes and
+missing precedence. A retired or inapplicable requirement is not a conflict.
 
 Return JSON matching `schemas/findings.schema.json`:
 

@@ -1020,12 +1020,56 @@ class EngineTests(unittest.TestCase):
             "finding_index": 0, "status": "unverified", "method": "code-trace",
             "rationale": "same-level sources disagree",
             "conflict": {"sources": [
-                {"path": "docs/api.md", "lines": [4], "fact": "allows"},
-                {"path": "tests/api_test.py", "lines": [9], "fact": "requires"},
+                {"source": "context", "line": 1, "quote": "allows", "fact": "allows"},
+                {"source": "context", "line": 2, "quote": "requires", "fact": "requires"},
             ], "explanation": "No priority rule"},
         }]}
-        result = merge_verification({"findings": [{"verification": {}}]}, verification)
-        self.assertEqual(result[0]["verification"]["conflict"]["sources"][1]["path"], "tests/api_test.py")
+        result = merge_verification({"findings": [{"verification": {}}]}, verification,
+                                    scope={"context_text": "allows\nrequires"})
+        self.assertEqual(result[0]["verification"]["conflict"]["sources"][1]["line"], 2)
+        verification["verifications"][0]["status"] = "confirmed"
+        warnings = []
+        result = merge_verification({"findings": [{}]}, verification, warnings=warnings,
+                                    scope={"context_text": "allows\nrequires"})
+        self.assertEqual(result[0]["verification"]["status"], "unverified")
+        self.assertIn("unresolved conflict", warnings[0])
+        verification["verifications"][0]["status"] = "unverified"
+        verification["verifications"][0]["conflict"]["sources"][1] = dict(
+            verification["verifications"][0]["conflict"]["sources"][0])
+        result = merge_verification({"findings": [{}]}, verification,
+                                    scope={"context_text": "allows\nrequires"})
+        self.assertNotIn("conflict", result[0]["verification"])
+
+    def test_historical_and_index_evidence_in_real_report(self):
+        history = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        (self.repo / "src/app.py").write_text("value = 2\n")
+        self._git("add", "src/app.py")
+        self._git("commit", "-m", "Change current requirement")
+        (self.repo / "src/app.py").write_text("value = 3\n")
+        self._git("add", "src/app.py")
+        old = dict(source=f"history@{history}:src/app.py", line=1, quote="value = 1", fact="old")
+        current = dict(source="index:src/app.py", line=1, quote="value = 3", fact="new")
+        conflict = dict(sources=[old, current], explanation="Two requirements disagree")
+
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                response = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    response.data["sources"] = [current, dict(current, line=2),
+                                               dict(current, source="index:../src/app.py"),
+                                               dict(current, quote="value = 2"),
+                                               dict(current, source="index:missing.py")]
+                    response.data["findings"][0]["conflict"] = conflict
+                else:
+                    response.data["verifications"][0].update(status="unverified", conflict=conflict)
+                return response
+
+        result = self.review(adapter=Agent())
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertEqual(result["advisory"]["evidence_sources"], [current])
+        self.assertEqual(len(result["advisory"]["steps"]["semantic_review"]["warnings"]), 4)
+        self.assertEqual(result["advisory"]["findings"][0]["verification"]["conflict"], conflict)
+        self.assertIn("Verified evidence conflict", (self.out / "report.md").read_text())
 
     def test_invalid_conflict_evidence_is_warned(self):
         warnings = []

@@ -24,7 +24,7 @@ Taste principle, successful gate or a more desirable implementation.
    you checked and why it does not explain away the violation).
    Source is "context" for the supplied project context (first content line
    is 1), "index:relative/path" for the pinned tree, or "base:relative/path"
-   for the prior tree. Use an authoritative supporting line, never merely the
+   for the prior tree, or `history@<full-commit-id>:path` for an ancestor of the baseline. Use an authoritative supporting line, never merely the
    offending statement. Do not copy secrets. Use unverified if no safe
    supporting citation exists.
 4. Use refuted for a disproven claim or behavior explicitly allowed by the
@@ -34,7 +34,10 @@ Taste principle, successful gate or a more desirable implementation.
    remedy, set duplicate_of to the earliest root index. Verify each index
    independently even then.
 
-When the contract has two same-level sources that disagree, do not choose one
-because it is newer, more convenient or easier to quote. Keep the decision
-unverified and add `conflict` with at least two source records and an
-explanation. Each source record uses `path`, one-based `lines` and `fact`.
+Resolve the current version and precedence independently before choosing a
+status. If two binding sources conflict without a precedence rule, return
+`unverified` and attach `conflict` directly to the decision. Include an
+`explanation` and two distinct citations, each with `source`, `line`,
+`quote` and `fact`. Cite both incompatible requirements and explain why
+they apply to the same behavior. Cite the governing rule in the rationale
+when apparent disagreement is resolved by version or precedence.

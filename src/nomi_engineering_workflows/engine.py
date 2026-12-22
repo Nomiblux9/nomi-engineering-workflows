@@ -4,6 +4,7 @@ import copy
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -378,27 +379,66 @@ def _contract_error(contract: Any, repo: Path | None, scope: dict) -> str | None
     for key in ("source", "quote", "requirement", "trigger", "observed", "countercheck"):
         if not isinstance(contract.get(key), str) or not contract[key].strip():
             return f"missing contract {key}"
-    line = contract.get("line")
+    return _citation_error(contract, repo, scope)
+
+
+def _citation_error(citation: dict, repo: Path | None, scope: dict) -> str | None:
+    line = citation.get("line")
     if type(line) is not int or line < 1:
         return "invalid contract line"
-    source = contract["source"]
+    source = citation.get("source")
+    quote = citation.get("quote")
+    if not isinstance(source, str) or not isinstance(quote, str) or not quote.strip():
+        return "invalid contract source or quote"
     if source == "context":
         text = scope.get("context_text") or ""
     else:
         version, _, path = source.partition(":")
-        if (version not in ("index", "base") or not repo or not path
+        if ((version not in ("index", "base") and not re.fullmatch(r"history@[0-9a-f]{40}(?:[0-9a-f]{24})?", version)) or not repo or not path or any(c in path for c in ("\x00", "\n", "\r", "\\"))
                 or any(part in ("", ".", "..", ".git") for part in path.split("/"))
                 or _is_excluded(path, scope.get("exclusion_patterns", []))):
             return "invalid contract source"
         try:
             # Neither a live working-tree path nor the verifier's disposable copy.
             revision = "HEAD:" if version == "base" else ":"
+            if version.startswith("history@"):
+                commit = version.removeprefix("history@")
+                if not scope.get("base") or git(repo, "merge-base", commit, scope["base"]).strip() != commit.encode():
+                    return "contract source unavailable"
+                revision = commit + ":"
             text = git(repo, "cat-file", "blob", revision + path).decode("utf-8-sig")
         except (WorkflowError, OSError, ValueError):
             return "contract source unavailable"
     lines = text.splitlines()
-    if line > len(lines) or contract["quote"].strip() not in lines[line - 1]:
+    if line > len(lines) or quote not in lines[line - 1]:
         return "contract quote does not match pinned evidence"
+    return None
+
+
+def _checked_sources(value: Any, repo: Path | None, scope: dict, warnings: list) -> list[dict]:
+    if not isinstance(value, list):
+        warnings.append("invalid evidence sources")
+        return []
+    accepted = []
+    for citation in value:
+        if not isinstance(citation, dict) or not isinstance(citation.get("fact"), str) or not citation["fact"].strip():
+            warnings.append("invalid evidence fact")
+            continue
+        error = _citation_error(citation, repo, scope)
+        if error:
+            warnings.append(error)
+        elif citation not in accepted:
+            accepted.append(citation)
+    return accepted
+
+
+def _checked_conflict(value: Any, repo: Path | None, scope: dict, warnings: list) -> dict | None:
+    if isinstance(value, dict) and isinstance(value.get("explanation"), str) and value["explanation"].strip():
+        sources = _checked_sources(value.get("sources"), repo, scope, warnings)
+        distinct = {(item["source"], item["line"]) for item in sources}
+        if len(distinct) >= 2 and len(sources) == len(value["sources"]):
+            return {"sources": sources, "explanation": value["explanation"]}
+    warnings.append("invalid conflict evidence")
     return None
 
 
@@ -443,6 +483,14 @@ def merge_verification(
                 warnings.append(f"invalid verification for finding_index: {index}")
                 continue
             finding["verification"] = {key: verdict[key] for key in ("method", "status", "rationale")}
+            if "conflict" in verdict:
+                conflict = _checked_conflict(verdict["conflict"], repo, scope or {}, warnings)
+                finding["verification"]["status"] = "unverified"
+                if verdict["status"] != "unverified":
+                    warnings.append(f"finding_index {index}: unresolved conflict requires unverified")
+                if conflict:
+                    finding["verification"]["conflict"] = conflict
+                continue
             if verdict["status"] == "confirmed":
                 error = _contract_error(verdict.get("contract"), repo, scope or {})
                 if error:
@@ -450,16 +498,6 @@ def merge_verification(
                     finding["verification"].update(status="unverified", rationale=error)
                     continue
                 finding["verification"]["contract"] = verdict["contract"]
-            if isinstance(verdict.get("conflict"), dict):
-                conflict = verdict["conflict"]
-                sources = conflict.get("sources")
-                explanation = conflict.get("explanation")
-                if (not isinstance(sources, list) or len(sources) < 2
-                        or not all(isinstance(item, dict) for item in sources)
-                        or not isinstance(explanation, str) or not explanation.strip()):
-                    warnings.append(f"finding_index {index}: invalid conflict evidence")
-                else:
-                    finding["verification"]["conflict"] = conflict
             if "duplicate_of" in verdict:
                 finding["duplicate_of"] = verdict["duplicate_of"]
             if "evidence" in verdict:
@@ -600,6 +638,11 @@ def _render_markdown(review: dict[str, Any]) -> str:
             decision = finding.get("verification", {})
             if decision.get("rationale"):
                 lines.append(f"- #{index} {_md_cell(decision['rationale'])}")
+            for label, conflict in [("Reported conflict", finding.get("conflict")),
+                                    ("Verified evidence conflict", decision.get("conflict"))]:
+                if conflict:
+                    refs = ", ".join(f"{c['source']}:{c['line']}" for c in conflict["sources"])
+                    lines.append(f"  - {label}: {_md_cell(conflict['explanation'])} ({_md_cell(refs)})")
             contract = decision.get("contract")
             if isinstance(contract, dict):
                 lines.append(f"  - Contract: {_md_cell(contract.get('requirement', ''))} "
@@ -779,6 +822,19 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                     write_json(out_path / step.get("output", f"{step['id']}.json"), data)
                     if step["id"] == "semantic_review":
                         semantic = data
+                        evidence_warnings = []
+                        for item in [data, *data["findings"]]:
+                            if "sources" in item:
+                                item["evidence_sources"] = _checked_sources(
+                                    item.pop("sources"), repo_root, scope, evidence_warnings)
+                            if "conflict" in item:
+                                conflict = _checked_conflict(item.pop("conflict"), repo_root, scope, evidence_warnings)
+                                if conflict:
+                                    item["conflict"] = conflict
+                        if evidence_warnings:
+                            record.update(status="PARTIAL", warnings=evidence_warnings)
+                            steps[step["id"]]["status"] = "PARTIAL"
+                        write_json(out_path / step.get("output", f"{step['id']}.json"), data)
                         claims.extend(data["findings"])
                     elif step["id"] == "verify_findings":
                         verification = data
@@ -835,7 +891,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
             candidates = []
         agent_state = "NOT_RUN"
         if semantic is not None or verification is not None:
-            complete = semantic is not None and (not grouped or verification is not None) and not warnings
+            complete = semantic is not None and (not grouped or verification is not None) and not warnings and advisory_steps["semantic_review"]["status"] == "COMPLETED"
             agent_state = "COMPLETED" if complete and taste_record["status"] != "ERROR" else "PARTIAL"
         elif adapter is not None and any(record.get("status") == "ERROR" for record in advisory_steps.values()):
             agent_state = "ERROR"
@@ -886,6 +942,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
             "status": advisory_status if not scope["docs_only"] else "NOT_RUN",
             "findings": merged_findings if not scope["docs_only"] else [],
             "constraint_candidates": candidates if not scope["docs_only"] else [],
+            "evidence_sources": (semantic or {}).get("evidence_sources", []),
             "steps": advisory_steps,
             "instruments": instrument_records,
         },

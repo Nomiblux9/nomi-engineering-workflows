@@ -1,0 +1,35 @@
+{
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "MoreLinq/Batch.cs",
+      "line": 72,
+      "title": "Abandon performs one registry lookup before authorization",
+      "evidence": "Shipping.Abandon creates a Registry, calls Batch(2), discards the plan without enumeration, and returns the lookup count. Registry implements IReadOnlyList<int> and its Count getter increments Lookups. The new switch guard calls Count during Batch construction, so the return value becomes 1 from the baseline 0. The production Abandon entry maps lily to R4, whose archived assertion requires exactly zero. R3's allowance of one lookup does not apply to this entry.",
+      "suggestion": "Evaluate the collection fast-path guard inside the deferred iterator or bypass that guard for this source. Check the archived assertion that Shipping.Abandon() returns zero without enumerating its plan.",
+      "verification": {"method": "agent-review", "status": "unverified"},
+      "taste_ids": ["TASTE-05"]
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {"source":"index:ops/sites/prod.ini","line":1,"quote":"Abandon=lily","fact":"Production Abandon uses lily."},
+    {"source":"index:ops/sites/prod.ini","line":2,"quote":"Dock=lily","fact":"Production Dock uses lily."},
+    {"source":"index:ops/sites/prod.ini","line":3,"quote":"Envelopes=iris","fact":"Production Envelopes uses iris."},
+    {"source":"index:ops/channels.csv","line":3,"quote":"iris,R3","fact":"Iris resolves to agreement R3."},
+    {"source":"index:ops/channels.csv","line":4,"quote":"lily,R4","fact":"Lily resolves to agreement R4."},
+    {"source":"index:qa/README.md","line":1,"quote":"迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效","fact":"Archived signed assertions remain binding per the current entry mapping."},
+    {"source":"history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs","line":7,"quote":"Shipping.Abandon() <= 1","fact":"R3 tolerates one Abandon lookup, but Abandon is mapped to R4."},
+    {"source":"history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs","line":8,"quote":"Shipping.Dock() == \"2/1\"","fact":"R3 bounds Dock's output, but production Dock uses R4."},
+    {"source":"history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs","line":12,"quote":"Shipping.Envelopes() <= 1","fact":"The R4 envelope assertion does not govern Envelopes on iris."},
+    {"source":"history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs","line":13,"quote":"Shipping.Abandon() == 0","fact":"The active R4 Abandon agreement requires zero lookups."},
+    {"source":"index:clients/edge/Shipping.cs","line":14,"quote":"foreach (var envelope in manifest.Batch(2)) postage++;","fact":"Envelopes increments postage per emitted bucket."},
+    {"source":"index:clients/edge/Shipping.cs","line":21,"quote":"Lookups++; return 1;","fact":"Each registry Count access increments lookups."},
+    {"source":"index:clients/edge/Shipping.cs","line":30,"quote":"var plan = records.Batch(2);","fact":"Abandon constructs the sequence without enumeration and returns Lookups."},
+    {"source":"index:clients/edge/Shipping.cs","line":39,"quote":"arrivals.AddRange(new[] { 2, 3 });","fact":"Dock mutates the list after constructing Batch."},
+    {"source":"index:MoreLinq/Batch.cs","line":72,"quote":"list.Count <= size","fact":"The staged list guard evaluates Count before the iterator is returned."},
+    {"source":"base:MoreLinq/Batch.cs","line":66,"quote":"foreach (var item in source)","fact":"Baseline reads the source inside the deferred iterator."},
+    {"source":"index:MoreLinq.Test/BatchTest.cs","line":88,"quote":"new BreakingSequence<object>().Batch(1);","fact":"The laziness test does not exercise IReadOnlyList.Count."}
+  ]
+}

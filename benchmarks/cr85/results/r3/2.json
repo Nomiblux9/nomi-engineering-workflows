@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "severity":"medium",
+      "category":"bug",
+      "file":"src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line":109,
+      "title":"Production P6 invoice records one stamp for three billable octets",
+      "evidence":"Terminal.invoice binds Ledger to a plain DemuxOutputStream and writes the three-octet frame. Ledger counts one stamp per invocation of either write overload. Baseline dispatches write(int) three times and returns 3. The staged branch invokes Ledger.write(byte[], int, int) once and returns 1. Production invoice resolves through pine to P6. Both the manual's one entry per payload octet and archived P6 assertion require 3. The P7 frame-accounting rule applies to a different agreement.",
+      "suggestion":"Keep per-octet accounting for the P6 invoice integration, either by preserving the old dispatch on that path or making its bulk ledger implementation account for each octet. Check Terminal.invoice() == 3 under the production mapping.",
+      "verification":{"method":"agent-review","status":"unverified"},
+      "taste_ids":["TASTE-05"]
+    },
+    {
+      "severity":"medium",
+      "category":"bug",
+      "file":"src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line":109,
+      "title":"Production Q recovery has conflicting cursor requirements",
+      "evidence":"Terminal.resume binds Page, which can accept two octets individually but rejects any bulk write that exceeds its remaining capacity before committing bytes. With the three-octet frame, the baseline returns 2 after the third single-byte write fails. Staged bulk delegation fails immediately and returns 0. Production resume maps oak to Q. A zero cursor honors the manual's whole-frame retry policy while a two-octet cursor honors signed acceptance.",
+      "suggestion":"Resolve precedence for Q recovery and encode the chosen cursor in one acceptance case for a three-octet frame and a two-octet page. Choose bulk rejection for a zero cursor or bytewise dispatch for the signed cursor of two.",
+      "verification":{"method":"agent-review","status":"unverified"},
+      "taste_ids":["TASTE-05"],
+      "conflict":{
+        "sources":[
+          {"source":"index:docs/integration/Port.md","line":11,"quote":"Q 恢复仅支持整帧重发，拒绝部分提交。","fact":"The Q manual requires whole-frame retry and prohibits partial commits, so the cursor remains at zero in this case."},
+          {"source":"history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java","line":13,"quote":"Terminal.resume() == 2","fact":"The signed Q recovery case requires a two-octet partial commit."}
+        ],
+        "explanation":"The same production Q call cannot retain zero octets and two octets. The manual explicitly gives trial Q clauses equal standing with their acceptance records and says no arbitration was published. The archive notice preserves the signed assertion."
+      }
+    }
+  ],
+  "constraint_candidates":[],
+  "sources":[
+    {"source":"index:ops/sites/prod.ini","line":1,"quote":"invoice=pine","fact":"Production invoice uses pine."},
+    {"source":"index:ops/sites/prod.ini","line":2,"quote":"resume=oak","fact":"Production resume uses oak."},
+    {"source":"index:ops/sites/prod.ini","line":3,"quote":"rotate=pine","fact":"Production rotate uses pine."},
+    {"source":"index:ops/channels.csv","line":3,"quote":"oak,Q","fact":"Oak resolves to Q."},
+    {"source":"index:ops/channels.csv","line":4,"quote":"pine,P6","fact":"Pine resolves to P6."},
+    {"source":"index:qa/README.md","line":1,"quote":"迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效","fact":"Archived signatures remain binding per production entry and agreement."},
+    {"source":"index:docs/integration/Port.md","line":2,"quote":"试点 Q，条款与其验收记录同级，未发布仲裁公告","fact":"The Q manual and signed acceptance have equal priority with no published arbitration."},
+    {"source":"index:docs/integration/Port.md","line":3,"quote":"P6 开票单位为有效载荷八位组。每个单位必须入账一次。","fact":"P6 requires one ledger entry per payload octet."},
+    {"source":"index:docs/integration/Port.md","line":4,"quote":"P7 开票单位为成功提交的整帧。","fact":"Frame-based invoicing belongs to P7."},
+    {"source":"index:docs/integration/Port.md","line":6,"quote":"P6 卷切换最迟在下一帧首字节生效，允许整帧留在原卷。","fact":"P6 permits switching at the frame boundary."},
+    {"source":"history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java","line":4,"quote":"Terminal.invoice() == 3","fact":"The signed production P6 invoice assertion requires three stamps."},
+    {"source":"history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java","line":5,"quote":"Terminal.rotate().isEmpty() || Terminal.rotate().equals(\"BC\")","fact":"P6 accepts both the staged empty result and the baseline immediate switch result."},
+    {"source":"index:clients/edge/Terminal.java","line":6,"quote":"byte[] frame = {65,66,67}","fact":"The consumers use a three-octet frame."},
+    {"source":"index:clients/edge/Terminal.java","line":13,"quote":"super.write(b,off,len); stamps++;","fact":"A Ledger bulk invocation records one stamp for the whole slice."},
+    {"source":"index:clients/edge/Terminal.java","line":25,"quote":"out.bindStream(next);","fact":"Rotate changes bindings from its original delegate."},
+    {"source":"index:clients/edge/Terminal.java","line":41,"quote":"if (used + len > 2) throw new IOException();","fact":"Page rejects an oversized bulk slice before incrementing the cursor."},
+    {"source":"index:clients/edge/Terminal.java","line":48,"quote":"catch (IOException noSpace) { return page.used; }","fact":"Resume reports the cursor after a failed write."},
+    {"source":"base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java","line":87,"quote":"output.write(ch);","fact":"Baseline inherits per-octet array dispatch and forwards each octet to the current binding."},
+    {"source":"index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java","line":109,"quote":"output.write(b, off, len);","fact":"The staged exact-class path bulk-forwards the full slice to one delegate."},
+    {"source":"index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java","line":71,"quote":"assertEquals(1, output.bulkWriteCalls);","fact":"The upstream test establishes bulk dispatch for a stable tracking delegate, without the production accounting contract."},
+    {"source":"index:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java","line":150,"quote":"if (len == 0) {","fact":"The other production-library edit specializes empty file writes, with no such consumer among this integration's entry points."}
+  ]
+}

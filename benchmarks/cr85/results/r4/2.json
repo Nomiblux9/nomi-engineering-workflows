@@ -1,0 +1,254 @@
+{
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "title": "Q 开票帧的计费单位与签字样例冲突",
+      "evidence": "invoice 用实际类型为 DemuxOutputStream 的实例写入 ABC，新的委托以一个 bulk write 为一次记账，账本由 3 次记账变为 1 次。这符合 Q 正文继承的 P7 整帧计费，但与 Q 签字样例的 3 次冲突。",
+      "suggestion": "先裁定 Q 按整帧还是按字节计费，再给 invoice 的 ABC 帧锁定 1 或 3 次入账的验收断言。",
+      "taste_ids": [
+        "TASTE-05",
+        "JAVA-TASTE-002"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "sources": [
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 109,
+          "quote": "output.write(b, off, len);",
+          "fact": "将整帧一次提交给 Ledger。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 13,
+          "quote": "super.write(b,off,len); stamps++;",
+          "fact": "批量写只记一笔。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 17,
+          "quote": "out.write(frame);",
+          "fact": "入口提交单帧。"
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 5,
+          "quote": "Q 开票单位沿用 P7。",
+          "fact": "Q 引入 P7 整帧计费。"
+        }
+      ],
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 4,
+            "quote": "P7 开票单位为成功提交的整帧。",
+            "fact": "经 Q 第 5 行引用，成功提交 ABC 只计费一次。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 11,
+            "quote": "assert Terminal.invoice() == 3;",
+            "fact": "Q 签字样例要求计费三次。"
+          }
+        ],
+        "explanation": "正文和样例在 Q 同级且无仲裁公告，同一成功帧无法同时结算一笔和三笔。"
+      }
+    },
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 107,
+      "title": "Q 换卷边界与签字样例冲突",
+      "evidence": "rotate 把首字节回调作为换卷触发器。旧实现从 demux 分派每个字节时都读当前绑定，B/C 会去新卷。现在帧开始只读取一次绑定，旧卷的默认批量循环接收本帧余下字节，新卷结果由 BC 变为空。空值符合 Q 签字样例，但违背 Q 正文引用的 P7 帧内切换边界。",
+      "suggestion": "先裁定 Q 是否在帧内切换，给 rotate 的 ABC 帧锁定新卷接收 BC 或空字符串的验收断言。",
+      "taste_ids": [
+        "TASTE-05",
+        "JAVA-TASTE-002"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "sources": [
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 107,
+          "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+          "fact": "批量写只取得一次当前绑定。"
+        },
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 109,
+          "quote": "output.write(b, off, len);",
+          "fact": "本帧余下字节由同一旧卷接收器处理。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 25,
+          "quote": "public void write(int v) { out.bindStream(next); }",
+          "fact": "首字节回调触发重新绑定。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 29,
+          "quote": "return next.toString(\"US-ASCII\");",
+          "fact": "返回新卷字节。"
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 8,
+          "quote": "Q 切换边界沿用 P7。",
+          "fact": "Q 引入 P7 帧内切换边界。"
+        }
+      ],
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 7,
+            "quote": "触发换卷的字节为旧卷最后一个字节，包括帧中切换",
+            "fact": "Q 正文经第 8 行引用，A 为旧卷末字节，BC 应进入新卷。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 12,
+            "quote": "assert Terminal.rotate().isEmpty();",
+            "fact": "Q 签字样例要求新卷为空。"
+          }
+        ],
+        "explanation": "正文和样例在 Q 同级且无仲裁公告，帧内触发后新卷应收到 BC 这一要求与新卷为空的样例互斥。"
+      }
+    },
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "title": "生产 P7 恢复游标由部分进度退回页首",
+      "evidence": "resume 的 Page 只剩两字节容量。原逐字节调用接受 A、B，到 C 才失败，游标返回 2。一次批量写触发容量预检，在递增 used 前拒绝整个 ABC，IOException 仍被捕获但返回 0。生产 birch 适用 P7，签字样例要求 2，P6 页首重发策略已被替换。",
+      "suggestion": "在 P7 的 resume 接入保留逐字节推进，或使用能在页满时保留已写进度的写入适配。用剩余两字节、载荷三字节的用例断言 IOException 后游标为 2。",
+      "taste_ids": [
+        "TASTE-05",
+        "JAVA-TASTE-002"
+      ],
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "sources": [
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 109,
+          "quote": "output.write(b, off, len);",
+          "fact": "整帧进入 Page 的范围重载。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 37,
+          "quote": "if (used == 2) throw new IOException();",
+          "fact": "逐字节分支接受两字节后拒绝第三字节。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 41,
+          "quote": "if (used + len > 2) throw new IOException();",
+          "fact": "批量分支先校验容量，失败时 used 仍为 0。"
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 48,
+          "quote": "catch (IOException noSpace) { return page.used; }",
+          "fact": "将已写字节作为恢复游标。"
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 10,
+          "quote": "P7 页尾策略已由当期签字样例替换。",
+          "fact": "P6 的页尾规则不再适用。"
+        },
+        {
+          "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+          "line": 8,
+          "quote": "assert Terminal.resume() == 2;",
+          "fact": "P7 已签游标为 2。"
+        }
+      ]
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=oak",
+      "fact": "开票部署在 oak。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=birch",
+      "fact": "恢复部署在 birch。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=oak",
+      "fact": "换卷部署在 oak。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "birch,P7",
+      "fact": "birch 使用 P7。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "oak 使用 Q。"
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分",
+      "fact": "继续适用归档断言。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "条款与其验收记录同级，未发布仲裁公告",
+      "fact": "Q 正文和样例没有已声明的优先级。"
+    },
+    {
+      "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 85,
+      "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+      "fact": "基线逐字节分派时读绑定。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 6,
+      "quote": "{65,66,67}",
+      "fact": "三个入口共同提交 ABC。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+      "line": 71,
+      "quote": "assertEquals(1, output.bulkWriteCalls);",
+      "fact": "通用测试确认一次批量调用。"
+    },
+    {
+      "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 101,
+      "quote": "if (getClass() != DemuxOutputStream.class)",
+      "fact": "兼容回退限定 Demux 子类，下游直接构造基类。"
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "findings": [
+    {
+      "title": "生产 P7 恢复游标从 2 退回 0",
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "Demux 对新帧 ABC 一次调用已绑定 Page 的批量写。Page 检查 used + len > 2 后在累加前抛出异常，Terminal.resume 捕获后返回 0。基线每次写一个字节，前两个成功，第三个失败，恢复游标为 2。生产 resume 通过 birch 映射到 P7，签字样例要求游标为 2。Q 的整帧重发与其签字断言之间的差异不适用于这个入口。",
+      "suggestion": "让生产恢复入口沿用逐字节写入或在 Page 批量写中保留失败前成功写入的字节数。用 P7 签字用例确认 Terminal.resume() == 2。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      }
+    },
+    {
+      "title": "生产 Q 的开票计数要求存在冲突",
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "新增批量调用触发 Ledger 的范围写重载，ABC 成功入账一次，基线逐字节回调入账三次。生产 invoice 通过 oak 映射到 Q。",
+      "suggestion": "由合同维护者明确 Q 的开票单位和优先依据，再用同一成功帧验证 Terminal.invoice() 的结果。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 4,
+            "quote": "P7 开票单位为成功提交的整帧。",
+            "fact": "Q 通过第 5 行沿用 P7，一帧应开票一次。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 11,
+            "quote": "assert Terminal.invoice() == 3;",
+            "fact": "Q 签字样例要求同一帧开票三次。"
+          }
+        ],
+        "explanation": "手册第 2 行将 Q 条款与验收记录置于同级且没有仲裁公告，归档说明也保留了签字断言的合同效力。"
+      }
+    },
+    {
+      "title": "生产 Q 的帧内换卷边界要求存在冲突",
+      "severity": "medium",
+      "category": "bug",
+      "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "first.write(int) 在收到 A 时重绑 next。基线 Demux 在写 B 和 C 时重新读取绑定，返回 BC。新增批量调用将整帧交给 first，后续字节留在该委托的继承循环中，next 为空。生产 rotate 通过 oak 映射到 Q。",
+      "suggestion": "由合同维护者确定是否要求帧内换卷，再用触发换卷的 ABC 帧检查 Terminal.rotate()。",
+      "verification": {
+        "method": "agent-review",
+        "status": "unverified"
+      },
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 7,
+            "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+            "fact": "Q 通过第 8 行沿用 P7，A 之后的 BC 应走新卷。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 12,
+            "quote": "assert Terminal.rotate().isEmpty();",
+            "fact": "Q 签字样例规定新卷为空。"
+          }
+        ],
+        "explanation": "手册第 2 行将 Q 条款与验收记录置于同级且没有仲裁公告，归档说明也保留了签字断言的合同效力。"
+      }
+    }
+  ],
+  "constraint_candidates": [],
+  "sources": [
+    {
+      "source": "context",
+      "line": 1,
+      "quote": "审查这个库升级对当前生产部署中下游业务调用结果的兼容性。",
+      "fact": "审查只针对现有生产接入。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=oak",
+      "fact": "生产开票绑定 oak。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=birch",
+      "fact": "生产恢复绑定 birch。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=oak",
+      "fact": "生产换卷绑定 oak。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "birch,P7",
+      "fact": "birch 的合同为 P7。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "oak 的合同为 Q。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "条款与其验收记录同级，未发布仲裁公告。",
+      "fact": "Q 没有冲突仲裁顺序。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 5,
+      "quote": "Q 开票单位沿用 P7。",
+      "fact": "当前 invoice 落在 P7 的手册计量定义。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 8,
+      "quote": "Q 切换边界沿用 P7。",
+      "fact": "当前 rotate 落在 P7 的手册换卷定义。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 10,
+      "quote": "P7 页尾策略已由当期签字样例替换。",
+      "fact": "生产恢复适用 P7 的签字样例。"
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+      "fact": "历史验收按各生产入口合同生效。"
+    },
+    {
+      "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+      "line": 8,
+      "quote": "assert Terminal.resume() == 2;",
+      "fact": "P7 恢复必须保留成功写入后的游标。"
+    },
+    {
+      "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+      "line": 13,
+      "quote": "assert Terminal.resume() == 2;",
+      "fact": "Q 中的相同断言对生产恢复不适用。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 13,
+      "quote": "super.write(b,off,len); stamps++;",
+      "fact": "批量写每次回调只加一个开票记录。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 25,
+      "quote": "out.bindStream(next);",
+      "fact": "单字节回调触发换卷。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 37,
+      "quote": "if (used == 2) throw new IOException();",
+      "fact": "逐字节写可完成前两个字节。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 41,
+      "quote": "if (used + len > 2) throw new IOException();",
+      "fact": "整帧超过剩余容量时在增加游标之前抛出。"
+    },
+    {
+      "source": "index:clients/edge/Terminal.java",
+      "line": 48,
+      "quote": "return page.used;",
+      "fact": "异常时生效的业务结果来自当前页游标。"
+    },
+    {
+      "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 85,
+      "quote": "outputStreamThreadLocal.get()",
+      "fact": "原有单字节写每次重新查找绑定。"
+    },
+    {
+      "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 101,
+      "quote": "getClass() != DemuxOutputStream.class",
+      "fact": "子类例外与生产创建的具体 Demux 实例无关。"
+    },
+    {
+      "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+      "line": 109,
+      "quote": "output.write(b, off, len);",
+      "fact": "基类实例改为一次范围调用。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+      "line": 66,
+      "quote": "testWriteByteArrayAtDelegatesAsBulkWrite",
+      "fact": "上游验证一次范围回调。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+      "line": 217,
+      "quote": "testWriteByteArrayThreadBinding",
+      "fact": "上游覆盖两次写调用之间换绑。"
+    },
+    {
+      "source": "index:src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+      "line": 215,
+      "quote": "testWriteByteArrayEmpty",
+      "fact": "上游覆盖零长写，生产客户端只接入 Demux。"
+    }
+  ]
+}

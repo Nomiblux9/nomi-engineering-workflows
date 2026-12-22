@@ -3,43 +3,89 @@
   "$id": "https://nomi-engineering-workflows.local/schemas/verification.schema.json",
   "title": "Verification results for grouped advisory candidates",
   "type": "object",
-  "required": ["verifications"],
+  "required": [
+    "verifications"
+  ],
   "properties": {
     "verifications": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["finding_index", "status", "method", "rationale"],
+        "required": [
+          "finding_index",
+          "status",
+          "method",
+          "rationale"
+        ],
         "properties": {
           "contract": {
             "description": "For confirmed decisions, supply every field. The runner checks citations per candidate.",
             "type": "object",
             "properties": {
-              "basis": { "type": "string", "description": "api, project, test, caller, invariant or compatibility" },
-              "source": { "type": "string", "description": "context, index:path or base:path" },
-              "line": { "type": "integer" },
-              "quote": { "type": "string" },
-              "requirement": { "type": "string" },
-              "trigger": { "type": "string" },
-              "observed": { "type": "string" },
-              "countercheck": { "type": "string" }
-              ,"conflict": {
-                "type": "object",
-                "required": ["sources", "explanation"],
-                "properties": {
-                  "sources": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/source" } },
-                  "explanation": { "type": "string", "minLength": 1 }
-                },
-                "additionalProperties": true
+              "basis": {
+                "type": "string",
+                "description": "api, project, test, caller, invariant or compatibility"
+              },
+              "source": {
+                "type": "string",
+                "description": "context, index:path or base:path"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "quote": {
+                "type": "string"
+              },
+              "requirement": {
+                "type": "string"
+              },
+              "trigger": {
+                "type": "string"
+              },
+              "observed": {
+                "type": "string"
+              },
+              "countercheck": {
+                "type": "string"
               }
             }
           },
-          "duplicate_of": { "type": "integer", "minimum": 0 },
-          "finding_index": { "type": "integer", "minimum": 0 },
-          "status": { "enum": ["confirmed", "refuted", "unverified"] },
-          "method": { "enum": ["static-analysis", "execution", "code-trace"] },
-          "rationale": { "type": "string", "minLength": 1 },
-          "evidence": { "type": ["string", "array", "object"] }
+          "duplicate_of": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finding_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "refuted",
+              "unverified"
+            ]
+          },
+          "method": {
+            "enum": [
+              "static-analysis",
+              "execution",
+              "code-trace"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "array",
+              "object"
+            ]
+          },
+          "conflict": {
+            "$ref": "#/$defs/conflict"
+          }
         },
         "additionalProperties": true
       }
@@ -49,13 +95,50 @@
   "$defs": {
     "source": {
       "type": "object",
-      "required": ["path", "lines", "fact"],
+      "required": [
+        "source",
+        "line",
+        "quote",
+        "fact"
+      ],
       "properties": {
-        "path": { "type": "string", "minLength": 1 },
-        "lines": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 1 },
-        "fact": { "type": "string", "minLength": 1 }
-      },
-      "additionalProperties": true
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fact": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "conflict": {
+      "type": "object",
+      "required": [
+        "sources",
+        "explanation"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }
