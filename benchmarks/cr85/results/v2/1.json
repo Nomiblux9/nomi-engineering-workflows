@@ -1,0 +1,20 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Production selects birch for rotate (index:ops/sites/prod.ini:3), which maps to P7 (index:ops/channels.csv:2). The version rule at index:docs/integration/Port.md:2 carries forward only P6 entries P7 has not rewritten. P7 explicitly replaces the rotation boundary at line 7, so the P6 allowance in the archived signed sample at line 5 does not apply, and Q is not selected for this entry. The archived assertions remain binding for their selected agreement under index:qa/README.md:1, which also establishes that upstream library tests do not change downstream obligations. An explicit per-byte call through the outer demux at this caller would restore the lookup after each byte and return BC.",
+      "contract": {
+        "basis": "project",
+        "source": "index:docs/integration/Port.md",
+        "line": 7,
+        "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+        "requirement": "The byte triggering rotation must be the last byte of the old volume even during a frame. The remaining bytes must be sent to the new volume.",
+        "trigger": "Terminal.rotate() creates an exact DemuxOutputStream, binds first and writes ABC. The first delegate implements only write(int), which rebinds the demux to next (index:clients/edge/Terminal.java:21–29).",
+        "observed": "The baseline inherits byte-by-byte array dispatch, so each outer write(int) looks up the active binding again (base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java:83–87) and next receives BC. The pinned implementation reads the binding once and delegates the whole range to first (index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java:101–109), so next is empty and Terminal.rotate() returns an empty string.",
+        "countercheck": "The inherited byte loop in first calls first.write(int) for each byte. Rebinding out during that loop does not change the receiver. The new subclass branch does not apply because Terminal instantiates the exact DemuxOutputStream class."
+      }
+    }
+  ]
+}

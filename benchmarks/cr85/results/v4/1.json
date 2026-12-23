@@ -1,0 +1,53 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Shipping.Envelopes 枚举空 List<int>，按桶计邮资（Shipping.cs:10–15）。基线从未分配桶，也不交付尾桶（base:MoreLinq/Batch.cs:63–91），结果为 0。索引的 ICollection 分支按 Count 0 建数组并交付一次（index:MoreLinq/Batch.cs:63–69），结果为 1。当前部署的 Envelopes=rose 对应 S，S 正文引用 R3 的无货免邮资，而离线保存的 S 签字样例要求 1。Port.md:2 规定正文与样例等效且未勘误。BatchTest 的快路径测试使用非空稳定集合，且上游测试不能推翻签约义务（qa/README.md:1）。应先裁决 S 的适用结果，再据此断言空清单邮资。",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 3,
+            "quote": "R3 邮件按有货的封套结算，无货日免邮资。",
+            "fact": "第 5 行将 R3 无货日条款纳入 S，空清单邮资必须为 0。"
+          },
+          {
+            "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+            "line": 17,
+            "quote": "Debug.Assert(Shipping.Envelopes() == 1);",
+            "fact": "S 的签字样例要求同一个空清单入口的邮资为 1。"
+          }
+        ],
+        "explanation": "当前生产 Envelopes 适用 S，手册第 5 行让 R3 无货条款也适用于该入口。签字样例虽已移入离线执行，qa/README.md:1 仍赋予它合同效力。两条要求分别规定同一空清单结果为 0 和 1，手册第 2 行将它们置于同等地位且没有勘误。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "当前 prod.ini:2 的 Dock=iris 经 channels.csv:3 解析为 R3。Port.md:9 将 R3 装箱边界交由签字样例定义，qa/README.md:1 保留该断言的效力。Port.md:10 的合箱许可属于 R4，第 2 行的继承方向是 R4 继承 R3 的未替换条款。第 11 行的合箱要求属于单独签约的 S。这两条均不适用于生产 R3 Dock。延迟集合路径选择到第一次枚举，会见到 3 > 2 并按原请求的 2 走流式装箱，恢复 2/1。",
+      "contract": {
+        "basis": "project",
+        "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+        "line": 8,
+        "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+        "requirement": "R3 签字样例要求 Dock 将三个件分为一个两件箱和一个一件箱，返回 2/1。",
+        "trigger": "Shipping.cs:35–40 以一件的 List<int> 调用 Batch(2)，在枚举结果之前追加两件。",
+        "observed": "基线在枚举时逐件读取，并按 2 交付满桶和一件尾桶（base:MoreLinq/Batch.cs:66–91）。索引在调用时按 Count 1 选中 ICollection 分支，枚举时按 Count 3 复制整个列表，只交付一个桶（index:MoreLinq/Batch.cs:63–69），因此 Dock 返回 3。",
+        "countercheck": "快路径的迭代器延迟分配和复制，但不重新测试调用时已匹配的 Count <= size。现有快路径测试使用非空稳定集合，未覆盖排队后追加。R4 和 S 的合箱条款不适用于当前生产 Dock。"
+      }
+    }
+  ],
+  "sources": [
+    {"source":"index:ops/sites/prod.ini","line":2,"quote":"Dock=iris","fact":"生产 Dock 使用 iris。"},
+    {"source":"index:ops/channels.csv","line":3,"quote":"iris,R3","fact":"iris 对应 R3。"},
+    {"source":"index:ops/sites/prod.ini","line":3,"quote":"Envelopes=rose","fact":"生产 Envelopes 使用 rose。"},
+    {"source":"index:ops/channels.csv","line":2,"quote":"rose,S","fact":"rose 对应 S。"},
+    {"source":"index:qa/README.md","line":1,"quote":"迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。","fact":"归档签字断言依当前生产签约号生效。"},
+    {"source":"index:docs/integration/Port.md","line":2,"quote":"正文与验收样例等效，未发布勘误。","fact":"S 正文和样例同级且没有勘误。"},
+    {"source":"index:docs/integration/Port.md","line":5,"quote":"S 无货日执行 R3。","fact":"S 对无货日纳入 R3 条款。"},
+    {"source":"index:docs/integration/Port.md","line":9,"quote":"R3 码头装箱边界由签字样例定义。","fact":"R3 正文将 Dock 的装箱边界交由签字样例定义。"}
+  ]
+}

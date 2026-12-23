@@ -1,0 +1,57 @@
+{
+  "sources": [
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+      "fact": "Archived signed assertions remain part of the selected production agreement for each entry point."
+    }
+  ],
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Production Envelopes selects rose (index:ops/sites/prod.ini:3), mapped to S (index:ops/channels.csv:2). Shipping.Envelopes increments postage once per bucket from an empty List<int> (index:clients/edge/Shipping.cs:9–15). Baseline enumeration enters no loop and has no partial bucket to yield (base:MoreLinq/Batch.cs:63–91), so postage is 0. The index chooses the ICollection branch because 0 <= 2 and yields an empty bucket after CopyTo (index:MoreLinq/Batch.cs:63–69), so postage is 1. An empty-collection exit would restore 0 and fail the signed S example. The nonempty collection tests do not cover this input, and index:qa/README.md:1 says upstream tests do not change downstream obligations.",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 5,
+            "quote": "S 无货日执行 R3。",
+            "fact": "S incorporates the R3 term for days with no shipments."
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 3,
+            "quote": "R3 邮件按有货的封套结算，无货日免邮资。",
+            "fact": "The incorporated term requires zero postage on a day with no shipments."
+          },
+          {
+            "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+            "line": 17,
+            "quote": "Debug.Assert(Shipping.Envelopes() == 1);",
+            "fact": "The archived S acceptance assertion requires one postage charge from the same empty-manifest caller."
+          }
+        ],
+        "explanation": "The manual and the signed S example apply to the same no-shipment Envelopes result and require 0 and 1 respectively. Index:docs/integration/Port.md:2 declares the text and acceptance examples equal in authority with no published correction. Index:qa/README.md:1 preserves the signed assertion despite archival. Neither source resolves which result governs."
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "Production Dock selects iris (index:ops/sites/prod.ini:2), which maps to R3 (index:ops/channels.csv:3). Index:qa/README.md:1 keeps archived assertions binding per production entry, and index:docs/integration/Port.md:9 expressly defines R3 Dock boundaries by signed example. The R4 fast-lane permission at line 10 and S consolidation at line 11 apply to other agreements. Rechecking size when enumeration starts and falling back to Batch(size) for a collection that now exceeds size would restore 2/1 for this caller.",
+      "contract": {
+        "basis": "test",
+        "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+        "line": 8,
+        "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+        "requirement": "The active R3 Dock agreement requires one crate of two shipments followed by one crate of one shipment when two shipments arrive after the one-shipment queue is created.",
+        "trigger": "Shipping.Dock creates Batch(2) with one item in a List<int>, appends two items before enumeration, then joins the sizes of the yielded crates (index:clients/edge/Shipping.cs:35–40).",
+        "observed": "The baseline fills and yields at size 2, then yields the one-item remainder (base:MoreLinq/Batch.cs:66–91), producing 2/1. The index chooses the ICollection branch at creation because Count is 1. On enumeration it allocates and copies by the current Count of 3 and yields that array once (index:MoreLinq/Batch.cs:63–69), so Dock returns 3.",
+        "countercheck": "The collection read is deferred, but the choice of the single-bucket path is already fixed and there is no second size check. The new nonempty small-collection tests keep their inputs stable and do not reach this trigger."
+      }
+    }
+  ]
+}

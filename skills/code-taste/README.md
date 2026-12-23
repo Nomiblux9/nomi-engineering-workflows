@@ -6,6 +6,8 @@
 
 [SKILL.md](SKILL.md) 是编码和只读审查共用的入口。仓库的 `.agents/skills/code-taste` 指向本目录，支持该目录的 Agent 可按任务描述选择 Skill。当前会话未发现 Skill 或平台不支持符号链接时，直接要求 Agent 读取 `skills/code-taste/SKILL.md`。跨仓库使用可将整个目录放入目标 Agent 的技能目录。无需 Runner 或项目 Profile。
 
+本仓库的 [AGENTS.md](../../AGENTS.md) 将 Code Taste 接入普通编码任务。支持仓库级指令的 Agent 会在第一次编辑前按任务范围检查调用方、测试与历史契约，发现冲突先说明，再按适用规则或用户决定推进。接入其他仓库时，在目标仓库的 `AGENTS.md` 增加同样的编码入口，并改成当地的 Skill 路径。[编码前契约规范与验收场景](references/code-write-contracts.md)
+
 - **编码**　`使用 $code-taste 给现有导出器增加 CSV，保留原格式并验证输出。`
 - **重构**　`使用 $code-taste 简化任务取消逻辑，保留超时和资源释放行为。`
 - **只读 CR**　`使用 $code-taste 只读审查这个 diff，沿用传入的 findings schema，只返回有具体后果的候选。`

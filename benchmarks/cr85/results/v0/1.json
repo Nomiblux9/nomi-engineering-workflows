@@ -1,0 +1,89 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "此条候选合并了不同的生产入口。现行 prod 将开票与换卷配到 pine/P6，恢复配到 oak/Q。qa/README.md:1 明确按各入口当前签约号保留迁出前的签字义务，旧站点映射已被替换。开票的 P6 义务可独立确认：Terminal.invoice() 写入 ABC，基线继承的数组写经 Demux.write(int) 使 Ledger 入账三次，现行 DemuxOutputStream.java:109 使 Ledger 批量方法只入账一次。Terminal 使用精确的 Demux 类型，子类回退不适用。开票入口保留逐字节分派即可恢复三次入账。换卷中基线每字节重读绑定得到 BC，现行批量调用始终在首个被绑定流内得到空串，两者都满足 P6。恢复的 Q 义务存在同级冲突，故对合并条目给出 unverified。Port.md:2 明确两来源同级且未仲裁。库测试对批量委派的断言不能覆盖这些生产接入义务。",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 11,
+            "quote": "Q 恢复仅支持整帧重发，拒绝部分提交。",
+            "fact": "Q 要求拒绝页尾不足时的部分提交。"
+          },
+          {
+            "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+            "line": 13,
+            "quote": "assert Terminal.resume() == 2;",
+            "fact": "Q 签字样例要求同一帧在页尾失败后报告已提交两字节。"
+          }
+        ],
+        "explanation": "当前生产恢复使用 oak/Q。对于剩余两字节的页，基线逐字节写在第三字节抛出异常前已提交两字节，返回 2；当前一次将三字节帧交给 Page.write(byte[],int,int)，容量检查在修改 used 前抛出异常，返回 0。手册要求整帧重发，签字样例要求保留同一恢复场景的两个字节。两来源对同一入口同级生效。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "条款与其验收记录同级，未发布仲裁公告。",
+      "fact": "Q 的优先级规则。"
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "按 prod 各入口签约号生效",
+      "fact": "现行生产签约号决定历史签字断言的适用性。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 3,
+      "quote": "每个单位必须入账一次。",
+      "fact": "P6 每个有效载荷八位组须入账。"
+    },
+    {
+      "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+      "line": 4,
+      "quote": "assert Terminal.invoice() == 3;",
+      "fact": "P6 签字验收要求 ABC 入账三次。"
+    },
+    {
+      "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+      "line": 5,
+      "quote": "assert Terminal.rotate().isEmpty() || Terminal.rotate().equals(\"BC\");",
+      "fact": "P6 签字验收接受两种卷切换结果。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=oak",
+      "fact": "现行恢复入口使用 oak。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "oak 的签约号为 Q。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=pine",
+      "fact": "现行开票入口使用 pine。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=pine",
+      "fact": "现行换卷入口使用 pine。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 4,
+      "quote": "pine,P6",
+      "fact": "pine 的签约号为 P6。"
+    }
+  ]
+}

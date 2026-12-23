@@ -1,0 +1,110 @@
+{
+  "sources": [
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=oak",
+      "fact": "Production invoice uses oak."
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=birch",
+      "fact": "Production resume uses birch."
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=oak",
+      "fact": "Production rotate uses oak."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "birch,P7",
+      "fact": "Birch selects P7."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "Oak selects Q."
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "条款与其验收记录同级，未发布仲裁公告。",
+      "fact": "Q terms and acceptance records have equal precedence without arbitration."
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+      "fact": "Archived signed assertions still apply per production entry point."
+    }
+  ],
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "The pinned route maps resume through birch to P7. Port.md:10 expressly replaces P6 page-end behavior with the current signed example, and qa/README.md:1 preserves that archived example. Terminal.java:32–49 constructs an exact DemuxOutputStream, binds a fresh Page, writes ABC and returns used on IOException. The inherited baseline range write dispatched A and B through Demux.write(int), then C failed. The staged range override at DemuxOutputStream.java:96–109 forwards all three bytes in one call, so the capacity check fails before Page.used changes.",
+      "contract": {
+        "basis": "test",
+        "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+        "line": 8,
+        "quote": "assert Terminal.resume() == 2;",
+        "requirement": "The signed P7 acceptance example requires a recovery cursor of 2.",
+        "trigger": "Production resume writes the new three-byte ABC frame to a fresh Page with capacity two.",
+        "observed": "The staged implementation returns 0, compared with 2 on the baseline.",
+        "countercheck": "The per-byte fallback applies to Demux subclasses, while Terminal constructs the exact class. P6 transaction-start recovery was superseded at Port.md:10, and Q recovery is outside the resume route. Per-byte dispatch in this caller would preserve both the two accepted bytes and the failure on the third."
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Production invoice maps through oak to Q. Terminal.java:8–18 gives the exact Demux an ABC frame and a Ledger whose int and range writes each stamp once per call. Baseline Demux calls Ledger.write(int) three times; the staged exact-class path calls the range override once. Ledger's range override increments once with no extra single-byte callback. The staged behavior satisfies the manual and contradicts the signed Q assertion. Port.md:2 establishes equal precedence, and qa/README.md:1 preserves the signed acceptance requirement.",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 4,
+            "quote": "P7 开票单位为成功提交的整帧。",
+            "fact": "Port.md:5 adopts this P7 billing unit for Q, requiring one posting for a successful ABC frame."
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 11,
+            "quote": "assert Terminal.invoice() == 3;",
+            "fact": "The signed Q case requires three postings for the same Terminal.invoice() frame."
+          }
+        ],
+        "explanation": "The manual's inherited frame unit and the archived signed assertion apply to the same production Q invoice result. Port.md:2 gives them equal precedence and records no arbitration. qa/README.md:1 keeps the signed assertion effective after archival."
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "Production rotate maps through oak to Q. In Terminal.java:21–29, first's int callback rebinds Demux to next. Baseline Demux resolves the binding per byte so next receives BC. At DemuxOutputStream.java:107–109 the staged path captures first once, then first's inherited range loop invokes first.write(int) directly for all bytes, leaving next empty. Rebinding takes effect for later Demux writes, but cannot change that loop's receiver. Port.md:2 establishes equal precedence, and qa/README.md:1 preserves the signed acceptance requirement.",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 7,
+            "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+            "fact": "Port.md:8 adopts this P7 boundary for Q, so BC must reach the new volume after A triggers rotation."
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 12,
+            "quote": "assert Terminal.rotate().isEmpty();",
+            "fact": "The signed Q case requires the new volume to be empty in the same Terminal.rotate() example."
+          }
+        ],
+        "explanation": "The manual and archived signed assertion require incompatible new-volume contents for the same production Q rotation. Port.md:2 gives them equal precedence and records no arbitration. qa/README.md:1 keeps the signed assertion effective after archival."
+      }
+    }
+  ]
+}

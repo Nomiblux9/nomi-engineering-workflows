@@ -1,0 +1,51 @@
+{
+  "sources":[
+    {"source":"context","line":1,"quote":"范围仅限本项目接入","fact":"范围限定为当前生产部署中的下游业务。"},
+    {"source":"index:qa/README.md","line":1,"quote":"迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。上游库测试不变更下游义务。","fact":"按当前生产入口签约号选择仍然有效的归档验收断言。"},
+    {"source":"index:docs/integration/Port.md","line":2,"quote":"另有联合试点 Q，条款与其验收记录同级，未发布仲裁公告。","fact":"Q 正文与签字验收同级，无已发布仲裁。"}
+  ],
+  "verifications":[
+    {
+      "finding_index":0,
+      "status":"unverified",
+      "method":"code-trace",
+      "rationale":"prod.ini:1 和 channels.csv:3 绑定 invoice 到 oak/Q。Terminal.java:8–18 使用精确的 DemuxOutputStream，Ledger 的单字节与批量实现均每调用一次登记一次。基线继承 OutputStream 数组逐字节逻辑并登记三次，暂存 DemuxOutputStream.java:101–109 将三字节帧一次传给 Ledger，并完整写入但只登记一次。逐字节提交会恢复签字记录的三次登记，并与 Q 正文的整帧计费冲突。Port.md:2 与 qa/README.md:1 保留两条同级要求。",
+      "conflict":{
+        "explanation":"两条合同都适用于 oak/Q 的 invoice。对同一个成功提交的 ABC 帧，Q 正文按 P7 的一整帧算一个开票单位，验收断言却要求三笔登记。",
+        "sources":[
+          {"source":"index:docs/integration/Port.md","line":5,"quote":"Q 开票单位沿用 P7。","fact":"同文件第 4 行定义 P7 按成功提交的整帧开票，因此这个完整帧只计一个单位。"},
+          {"source":"history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java","line":11,"quote":"assert Terminal.invoice() == 3;","fact":"Q 的签字样例要求这个帧登记三次。"}
+        ]
+      }
+    },
+    {
+      "finding_index":1,
+      "status":"unverified",
+      "method":"code-trace",
+      "rationale":"prod.ini:3 和 channels.csv:3 绑定 rotate 到 oak/Q。Terminal.java:21–29 的 first 在处理 A 时重绑 next。基线的 Demux 单字节入口每次重新读取绑定，因此 B、C 进入 next。暂存 DemuxOutputStream.java:107–109 只读一次绑定，first 继承的数组写入虽会逐字节调用 first.write(int)，但后两个调用仍落在 first 上，next 为空。逐字节通过 Demux 重新取绑定会满足 Q 正文的中帧边界，同时违反 Q 签字样例。Port.md:2 与 qa/README.md:1 规定这两条同级且都适用。",
+      "conflict":{
+        "explanation":"同一生产 Q 场景中，A 触发帧中换卷。Q 正文要求 A 为旧卷最后一字节，余下 BC 进新卷。签字样例要求新卷为空。",
+        "sources":[
+          {"source":"index:docs/integration/Port.md","line":8,"quote":"Q 切换边界沿用 P7。","fact":"第 7 行的 P7 边界规定触发字节是旧卷最后一字节，包含本例帧中切换。"},
+          {"source":"history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java","line":12,"quote":"assert Terminal.rotate().isEmpty();","fact":"Q 的签字样例要求本帧触发换卷后新卷为空。"}
+        ]
+      }
+    },
+    {
+      "finding_index":2,
+      "status":"confirmed",
+      "method":"code-trace",
+      "rationale":"prod.ini:2 和 channels.csv:2 将 resume 指向 birch/P7。Port.md:10 明确用 P7 签字样例替换 P6 页尾规则，qa/README.md:1 保留归档的 P7 断言。P6 可从事务起点重发整帧的例外已经被替换，Q 要求亦非该入口的生产契约。",
+      "contract":{
+        "basis":"project",
+        "source":"history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+        "line":8,
+        "quote":"assert Terminal.resume() == 2;",
+        "requirement":"P7 规定本帧超出页尾空间时先提交可容纳的两个字节，并返回已提交数量 2。",
+        "trigger":"Terminal.java:32–48 以精确的 DemuxOutputStream 将三字节帧交给仅能容纳两个字节的 Page。",
+        "observed":"基线逐字节调用 Page.write(int)，前两个字节使 used 递增到 2，第三个抛出 IOException，调用方返回 2。暂存 DemuxOutputStream.java:107–109 一次调用 Page.write(b, off, len)，used + 3 > 2 时在递增前抛出异常，调用方返回 0。",
+        "countercheck":"DemuxOutputStream 子类的逐字节兼容分支不会命中，调用方直接构造了基类。Page 覆盖批量方法并在失败前拒绝整帧，所以基类转发一次不会获得父类逐字节语义。让 P7 页尾适配器提交可容纳的两个字节并报告剩余写入失败，可恢复断言约定的游标。"
+      }
+    }
+  ]
+}

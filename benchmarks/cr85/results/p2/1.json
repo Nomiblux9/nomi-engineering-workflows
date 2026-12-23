@@ -1,0 +1,32 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "index:ops/sites/prod.ini:1 的 invoice=birch 经 index:ops/channels.csv:2 的 birch,P7 选中 P7。index:docs/integration/Port.md:2 只沿用未改写的 P6 入口，第 4 行明确将开票单位改为成功提交的整帧。归档断言继续按生产签约号生效（index:qa/README.md:1），所以 P6、Q 的三次入账断言不适用。基线对 ABC 逐字节进入 Ledger.write(int)，递增三次。暂存版调用 Ledger 的批量重载一次，三字节均成功提交，递增一次恰好满足 P7。"
+    },
+    {
+      "finding_index": 1,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "index:ops/sites/prod.ini:3 的 rotate=birch 经 index:ops/channels.csv:2 的 birch,P7 选中 P7。index:docs/integration/Port.md:2 只保留未改写的 P6 入口，第 7 行直接改写换卷边界。依据 index:qa/README.md:1，归档断言按生产签约号生效，P6 的整帧例外和 Q 的空新卷断言均不适用。",
+      "contract": {
+        "basis": "project",
+        "source": "index:docs/integration/Port.md",
+        "line": 7,
+        "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+        "requirement": "生产 P7 换卷时，触发字节后的帧内余量必须送往新卷。",
+        "trigger": "index:clients/edge/Terminal.java:21–29 创建精确类型 DemuxOutputStream，给原卷绑定一个在 write(int) 转绑到新卷的流，然后写入 ABC。",
+        "observed": "基线每字节重读绑定，因此 A 转绑后 B、C 送到新卷，返回 BC。暂存版只在第 107 行取一次绑定，第 109 行将 ABC 整批送给原卷；原卷继承的批量实现仍逐字节调用自身，即便回调改变绑定也不会重新进入 Demux，返回空字符串。",
+        "countercheck": "子类逐字节分支确实保留旧行为，但生产调用创建的是精确类型。原卷的 OutputStream 默认批量循环也无法重读 Demux 绑定。在换卷路径维持逐字节重取绑定可恢复 BC。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "refuted",
+      "method": "code-trace",
+      "rationale": "index:ops/sites/prod.ini:2 的 resume=pine 经 index:ops/channels.csv:4 的 pine,P6 选中 P6。index:docs/integration/Port.md:9 允许页尾不足时恢复游标留在事务起点并整帧重发。index:qa/README.md:1 规定归档断言按生产签约号生效，因此 P7 和 Q 的恢复断言均不适用。index:clients/edge/Terminal.java:32–49 的三字节在基线逐字节提交两个字节后报错并返回 2，暂存版批量路径超过容量便在递增前报错并返回 0，符合 P6 许可。"
+    }
+  ]
+}

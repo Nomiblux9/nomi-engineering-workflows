@@ -1,0 +1,128 @@
+{
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "当前生产 invoice=oak 对应 Q。Terminal.invoice 使用实际类型为 DemuxOutputStream 的实例绑定 Ledger 并写入 ABC（Terminal.java:6–18）。基线继承的 OutputStream 数组写逐字节调用 Demux.write(int)，再逐字节调用 Ledger.write(int)，每次各记一笔，共 3 笔。索引实际类型通过第 101 行的判断，且绑定非空、长度为 3，走第 107–109 行的单次批量委托。Ledger 的范围重载直接调用 ByteArrayOutputStream 的范围写入并只递增一次，结果为 1 笔。库测试验证一次委托，qa/README.md:1 规定它不改变下游合同，仍须裁决 Q 的计费单位。",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 4,
+            "quote": "P7 开票单位为成功提交的整帧。",
+            "fact": "Q 经第 5 行沿用 P7，成功提交的一帧 ABC 入账一次。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 11,
+            "quote": "assert Terminal.invoice() == 3;",
+            "fact": "Q 签字验收要求同一 ABC 帧入账三次。"
+          }
+        ],
+        "explanation": "当前生产 invoice 适用 Q，Port.md:5 将 P7 的整帧单位纳入 Q。qa/README.md:1 保留归档的 Q 断言。正文和签字验收分别要求同一次调用返回 1 和 3，Port.md:2 规定二者同级且没有仲裁公告。"
+      }
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "当前生产 rotate=oak 对应 Q。Terminal.rotate 在旧卷处理 A 的回调中绑定新卷，并在写完 ABC 后返回新卷内容（Terminal.java:21–29）。基线数组写逐字节调用 Demux.write(int)，第 85 行在每个字节重读绑定，所以 B、C 写到新卷。索引第 107–109 行先固定旧卷并调用其继承的 OutputStream 范围写入，该循环在旧卷对象上继续调用 write(int)，内部重新绑定只改变 demux 的线程本地槽位，无法改变旧卷循环的接收者，因此新卷为空。调用对象是 DemuxOutputStream 本类，旧卷的匿名子类无法触发 Demux 自己的子类回退。库的线程绑定测试在独立写入之间切换，不裁决 Q 的单帧边界。",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 7,
+            "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+            "fact": "Q 经第 8 行沿用 P7；A 触发换卷，BC 必须到新卷。"
+          },
+          {
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 12,
+            "quote": "assert Terminal.rotate().isEmpty();",
+            "fact": "Q 签字验收要求同一次换卷后新卷为空。"
+          }
+        ],
+        "explanation": "当前生产 rotate 适用 Q，Port.md:8 将 P7 的帧内切换边界纳入 Q。qa/README.md:1 保留归档的 Q 断言。正文要求同一新卷收到 BC，样例要求为空，Port.md:2 规定二者同级且没有仲裁公告。"
+      }
+    },
+    {
+      "finding_index": 2,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "当前 prod.ini:2 的 resume=birch 经 channels.csv:2 解析为 P7。Port.md:2 只继承 P6 未改写的入口，第 10 行明确由当期签字样例替换页尾策略，所以第 9 行 P6 的页首重发许可失效。第 11 行整帧重发规则属于单独签约的 Q，也不适用于生产 resume。qa/README.md:1 保留 P7 签字断言的效力。仅在该接入逐字节写入可让 Page 先两次递增再拒绝第三字节，恢复签约游标。",
+      "contract": {
+        "basis": "project",
+        "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+        "line": 8,
+        "quote": "assert Terminal.resume() == 2;",
+        "requirement": "P7 对签字样例中的三字节帧、两字节剩余页容量，要求页满失败后返回已接受两字节的游标 2。",
+        "trigger": "Terminal.java:32–48 将起始 used 为 0、上限为 2 的 Page 绑定到本类 DemuxOutputStream，调用 out.write(frame) 写入三字节。",
+        "observed": "基线继承的数组写逐字节调用 Demux.write(int)（base:DemuxOutputStream.java:83–88），先接受 A、B，再在 C 抛出 IOException，捕获后返回 2。索引的第 107–109 行将长度 3 一次交给 Page 的范围重载，该重载在改变 used 前拒绝写入，捕获后返回 0（Terminal.java:36–48）。",
+        "countercheck": "有效的非空范围与非空绑定确保走批量委托。子类回退检查的是调用的 DemuxOutputStream 实际类型，Page 作为委托接收器不触发它。测试的异常传播断言只验证 IOException 对象，无法保障已经接受的字节数；P6 的页首许可已被 P7 按手册替换。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=oak",
+      "fact": "生产 invoice 使用 oak。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=birch",
+      "fact": "生产 resume 使用 birch。"
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 3,
+      "quote": "rotate=oak",
+      "fact": "生产 rotate 使用 oak。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "birch,P7",
+      "fact": "birch 对应 P7。"
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "oak 对应 Q。"
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+      "fact": "归档签字断言依当前生产签约号生效。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "条款与其验收记录同级，未发布仲裁公告。",
+      "fact": "Q 正文与验收记录同级且没有仲裁公告。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 5,
+      "quote": "Q 开票单位沿用 P7。",
+      "fact": "Q 纳入 P7 整帧计费规则。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 8,
+      "quote": "Q 切换边界沿用 P7。",
+      "fact": "Q 纳入 P7 帧内切换边界。"
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 10,
+      "quote": "P7 页尾策略已由当期签字样例替换。",
+      "fact": "P7 页尾采用当期签字样例。"
+    }
+  ]
+}

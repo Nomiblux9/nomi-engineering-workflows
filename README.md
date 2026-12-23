@@ -12,6 +12,12 @@ Claude, or Copilot format.
 
 [Nomi Code Taste](skills/code-taste/SKILL.md) is a standalone skill for coding, refactoring and read-only design review. The project links it under `.agents/skills/code-taste` for discovery. See the [usage and principles](skills/code-taste/README.md). The [review runner](#code-taste-in-review) loads relevant pages for agent reviews. See the [Java and C# blind benchmark](benchmarks/cr6/README.md) and [historical patches and context costs](benchmarks/cr61/README.md).
 
+For coding in this repository, agents that read repository instructions load
+Code Taste before their first edit. They check affected callers, tests and
+contract history, and surface conflicting requirements before editing the
+affected behavior. See the [repository instructions](AGENTS.md) and
+[code-writing specification](skills/code-taste/references/code-write-contracts.md).
+
 ## Layout
 
 ```text
