@@ -17,7 +17,7 @@ import yaml
 from nomi_engineering_workflows.cli import main
 from nomi_engineering_workflows.adapters import AdapterError, AgentRequest, AgentResponse
 from nomi_engineering_workflows.engine import WorkflowError, load_manifest, merge_verification, run_review, workflow_dir
-from nomi_engineering_workflows.findings import prepare
+from nomi_engineering_workflows.findings import group_candidates, merge_duplicates, prepare
 from nomi_engineering_workflows.instruments import InstrumentError, InstrumentRequest, InstrumentResponse
 
 
@@ -1070,6 +1070,52 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(len(result["advisory"]["steps"]["semantic_review"]["warnings"]), 4)
         self.assertEqual(result["advisory"]["findings"][0]["verification"]["conflict"], conflict)
         self.assertIn("Verified evidence conflict", (self.out / "report.md").read_text())
+
+    def test_shared_line_keeps_business_entrypoints_and_conflicts_separate(self):
+        self._dirty()
+        conflict = {"sources": [
+            {"source": "context", "line": 1, "quote": "# Goal", "fact": "Manual requirement"},
+            {"source": "context", "line": 2, "quote": "Protect cancellation flow.", "fact": "Signed requirement"},
+        ], "explanation": "The recovery entrypoint has two incompatible requirements."}
+
+        class Agent(FakeAdapter):
+            def invoke(self, request):
+                response = super().invoke(request)
+                if request.step_id == "semantic_review":
+                    first = response.data["findings"][0]
+                    first["entrypoint"] = "Terminal.invoice"
+                    response.data["findings"].append(dict(first, entrypoint="Terminal.resume", conflict=conflict))
+                else:
+                    response.data["verifications"].append(dict(
+                        finding_index=1, status="unverified", method="code-trace",
+                        rationale="Both recovery contracts apply", conflict=conflict))
+                return response
+
+        result = self.review(adapter=Agent())
+        first, second = result["advisory"]["findings"]
+        self.assertEqual(first["entrypoint"], "Terminal.invoice")
+        self.assertEqual(first["verification"]["status"], "confirmed")
+        self.assertEqual(second["entrypoint"], "Terminal.resume")
+        self.assertEqual(second["verification"]["status"], "unverified")
+        self.assertEqual(second["verification"]["conflict"], conflict)
+        self.assertEqual(result["verdict"], "PASS")
+
+    def test_dedup_cannot_cross_explicit_entrypoints(self):
+        candidate = dict(file="src/app.py", line=1, title="Shared change", severity="medium",
+                         source_tool="fake", entrypoint="Shipping.Envelopes")
+        same = dict(candidate, source_tool="another")
+        other = dict(candidate, entrypoint="Shipping.Abandon")
+        conflict = dict(candidate, conflict={"explanation": "Different disposition"})
+        first, second, third = group_candidates([candidate, same, other, conflict])
+        self.assertEqual(first["sources"], ["fake", "another"])
+        self.assertEqual(second["entrypoint"], "Shipping.Abandon")
+        self.assertIn("conflict", third)
+        for item in (first, second):
+            item["verification"] = {"status": "confirmed"}
+        second["duplicate_of"] = 0
+        warnings = []
+        self.assertEqual(len(merge_duplicates([first, second], warnings)), 2)
+        self.assertEqual(len(warnings), 1)
 
     def test_invalid_conflict_evidence_is_warned(self):
         warnings = []

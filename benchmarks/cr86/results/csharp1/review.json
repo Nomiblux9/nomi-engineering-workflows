@@ -1,0 +1,297 @@
+{
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "MoreLinq/Batch.cs",
+      "line": 69,
+      "title": "Empty manifests now incur postage under the production R3 agreement",
+      "entrypoint": "Shipping.Envelopes",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "Shipping.Envelopes batches an empty List<int> at size 2 and increments postage per result. The new ICollection path admits Count == 0, copies into a zero-length array and yields it, changing postage from 0 to 1. Production maps Envelopes to iris/R3, whose manual waives postage without cargo. R4 permits a receipt envelope, but that agreement is not active for this caller.",
+      "verification": {
+        "status": "unverified",
+        "method": "agent-review"
+      },
+      "suggestion": "Skip yielding when the enumerated collection is empty for the R3 postage path. Verify that Shipping.Envelopes() returns 0 against the empty manifest.",
+      "sources": [
+        {
+          "source": "index:ops/sites/prod.ini",
+          "line": 3,
+          "quote": "Envelopes=iris",
+          "fact": "Production selects iris for Envelopes."
+        },
+        {
+          "source": "index:ops/channels.csv",
+          "line": 3,
+          "quote": "iris,R3",
+          "fact": "The iris channel binds R3."
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 3,
+          "quote": "无货日免邮资",
+          "fact": "R3 waives postage on a day with no cargo."
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 4,
+          "quote": "空清单也可寄一封",
+          "fact": "R4 allows a receipt envelope on empty input for callers bound to R4."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 12,
+          "quote": "var manifest = new List<int>();",
+          "fact": "The input list is empty."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 14,
+          "quote": "foreach (var envelope in manifest.Batch(2)) postage++;",
+          "fact": "Every yielded result increments postage."
+        },
+        {
+          "source": "base:MoreLinq/Batch.cs",
+          "line": 66,
+          "quote": "foreach (var item in source)",
+          "fact": "The original iterator creates a bucket only after obtaining an item and fills it up to the requested size."
+        },
+        {
+          "source": "base:MoreLinq/Batch.cs",
+          "line": 88,
+          "quote": "if (bucket != null && count > 0)",
+          "fact": "There is no final result for an empty input."
+        },
+        {
+          "source": "index:MoreLinq/Batch.cs",
+          "line": 63,
+          "quote": "collection.Count <= size",
+          "fact": "The mutable collection branch is selected at the call based on the current count and includes zero."
+        },
+        {
+          "source": "index:MoreLinq/Batch.cs",
+          "line": 67,
+          "quote": "new TSource[collection.Count]",
+          "fact": "The fast path allocates a zero-length bucket for the empty manifest."
+        },
+        {
+          "source": "index:MoreLinq/Batch.cs",
+          "line": 69,
+          "quote": "yield return resultSelector(bucket);",
+          "fact": "The collection fast path emits exactly one result even when the copied bucket has zero items or has grown beyond the requested size."
+        }
+      ]
+    },
+    {
+      "severity": "medium",
+      "category": "bug",
+      "file": "MoreLinq/Batch.cs",
+      "line": 72,
+      "title": "Abandon performs a billable count lookup before dispatch approval",
+      "entrypoint": "Shipping.Abandon",
+      "taste_ids": [
+        "TASTE-05"
+      ],
+      "evidence": "Shipping.Abandon constructs a batch over Registry and abandons it without enumerating, then returns the lookup counter. Registry implements IReadOnlyList<int> and increments Lookups on Count. The switch guard reads Count synchronously, changing the counter from 0 to 1. Production maps Abandon to lily/R4. The manual delegates pre-approval count billing to the corresponding signed sample, which requires 0.",
+      "verification": {
+        "status": "unverified",
+        "method": "agent-review"
+      },
+      "suggestion": "Defer the IReadOnlyList count probe until enumeration or defer constructing the dispatch batch until approval. Verify that Shipping.Abandon() still returns 0 when the plan is abandoned.",
+      "sources": [
+        {
+          "source": "index:ops/sites/prod.ini",
+          "line": 1,
+          "quote": "Abandon=lily",
+          "fact": "Production selects lily for Abandon."
+        },
+        {
+          "source": "index:ops/channels.csv",
+          "line": 4,
+          "quote": "lily,R4",
+          "fact": "The lily channel binds the R4 agreement."
+        },
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 7,
+          "quote": "R4 许可前的件数账单以当期签字样例为准",
+          "fact": "R4 delegates count billing before approval to the signed acceptance sample."
+        },
+        {
+          "source": "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs",
+          "line": 13,
+          "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+          "fact": "The archived R4 sign-off requires zero lookups from Abandon."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 18,
+          "quote": "Registry : IReadOnlyList<int>",
+          "fact": "Registry reaches the read-only-list branch."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 21,
+          "quote": "Lookups++; return 1;",
+          "fact": "A count lookup increments the observed tally and returns a size within the limit."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 30,
+          "quote": "var plan = records.Batch(2);",
+          "fact": "The caller constructs the deferred plan."
+        },
+        {
+          "source": "index:clients/edge/Shipping.cs",
+          "line": 32,
+          "quote": "return records.Lookups;",
+          "fact": "The caller returns the count without enumerating the plan."
+        },
+        {
+          "source": "base:MoreLinq/Batch.cs",
+          "line": 61,
+          "quote": "return _(); IEnumerable<TResult> _()",
+          "fact": "The baseline iterator does no source work until enumeration."
+        },
+        {
+          "source": "index:MoreLinq/Batch.cs",
+          "line": 72,
+          "quote": "case IReadOnlyList<TSource> list when list.Count <= size:",
+          "fact": "The new guard reads Count before returning the iterator."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效",
+      "fact": "Archived signed assertions remain contractual according to each production entrypoint’s mapped agreement."
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "上游库测试不变更下游义务",
+      "fact": "Upstream tests do not alter downstream obligations."
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "Dock=lily",
+      "fact": "Dock runs under lily in production."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 4,
+      "quote": "lily,R4",
+      "fact": "The lily channel binds the R4 agreement."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 2,
+      "quote": "rose,S",
+      "fact": "The distinct S agreement is mapped to rose, which none of the scoped production callers select."
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 2,
+      "quote": "R4 继承 R3 未替换的条款",
+      "fact": "R4 inherits R3 clauses only where R4 does not provide a replacement."
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 9,
+      "quote": "R3 码头装箱边界由签字样例定义",
+      "fact": "R3 specifies dock packing boundaries using its signed sample."
+    },
+    {
+      "source": "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs",
+      "line": 8,
+      "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+      "fact": "The R3 sign-off specifies two crates under R3."
+    },
+    {
+      "source": "index:docs/integration/Port.md",
+      "line": 10,
+      "quote": "初始未超限时允许将后到件并入原箱",
+      "fact": "R4 expressly allows late arrivals to merge when the initial crate is within the size limit."
+    },
+    {
+      "source": "index:clients/edge/Shipping.cs",
+      "line": 37,
+      "quote": "var arrivals = new List<int> { 1 };",
+      "fact": "Dock initially has a single arrival."
+    },
+    {
+      "source": "index:clients/edge/Shipping.cs",
+      "line": 38,
+      "quote": "var queue = arrivals.Batch(2);",
+      "fact": "Dock creates the queue while it qualifies for the collection fast path."
+    },
+    {
+      "source": "index:clients/edge/Shipping.cs",
+      "line": 39,
+      "quote": "arrivals.AddRange(new[] { 2, 3 });",
+      "fact": "Two late arrivals are appended before enumeration."
+    },
+    {
+      "source": "index:clients/edge/Shipping.cs",
+      "line": 40,
+      "quote": "queue.Select(crate => crate.Count())",
+      "fact": "The consumer observes crate sizes. The baseline yields 2/1 and the pinned fast path yields 3, which the active R4 clause permits."
+    },
+    {
+      "source": "base:MoreLinq/Batch.cs",
+      "line": 66,
+      "quote": "foreach (var item in source)",
+      "fact": "The original iterator creates a bucket only after obtaining an item and fills it up to the requested size."
+    },
+    {
+      "source": "index:MoreLinq/Batch.cs",
+      "line": 63,
+      "quote": "collection.Count <= size",
+      "fact": "The mutable collection branch is selected at the call based on the current count and includes zero."
+    },
+    {
+      "source": "index:MoreLinq/Batch.cs",
+      "line": 67,
+      "quote": "new TSource[collection.Count]",
+      "fact": "The array length reflects the updated list at enumeration."
+    },
+    {
+      "source": "index:MoreLinq/Batch.cs",
+      "line": 69,
+      "quote": "yield return resultSelector(bucket);",
+      "fact": "The collection fast path emits exactly one result even when the copied bucket has zero items or has grown beyond the requested size."
+    },
+    {
+      "source": "index:MoreLinq.Test/BatchTest.cs",
+      "line": 88,
+      "quote": "new BreakingSequence<object>().Batch(1);",
+      "fact": "The existing laziness case has no collection Count to probe."
+    },
+    {
+      "source": "index:MoreLinq.Test/BreakingSequence.cs",
+      "line": 28,
+      "quote": "class BreakingSequence<T> : IEnumerable<T>",
+      "fact": "The test source reaches the enumerable path rather than a collection guard."
+    },
+    {
+      "source": "index:MoreLinq.Test/BatchTest.cs",
+      "line": 102,
+      "quote": "new[] { 1, 2, 3, 4, 5 }",
+      "fact": "The newly added fast-path assertions use populated inputs."
+    },
+    {
+      "source": "index:MoreLinq.Test/BatchTest.cs",
+      "line": 114,
+      "quote": "ReadOnlyCollection.From(1, 2, 3, 4, 5)",
+      "fact": "The new read-only collection test also uses a populated input."
+    }
+  ],
+  "constraint_candidates": []
+}

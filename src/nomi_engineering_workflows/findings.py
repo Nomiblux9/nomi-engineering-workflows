@@ -7,6 +7,11 @@ from pathlib import Path
 SEVERITIES = ("low", "medium", "high", "critical")
 
 
+def _entrypoint(item: dict) -> str:
+    symbol = item.get("entrypoint")
+    return symbol.strip() if isinstance(symbol, str) else ""
+
+
 def prepare(finding: dict, source: str, taste: dict, checkout: Path) -> dict:
     item = dict(finding)
     if item["severity"] not in SEVERITIES or type(item["line"]) is not int or not isinstance(item["title"], str):
@@ -52,7 +57,7 @@ def group_candidates(items: list[dict]) -> list[dict]:
     groups = {}
     for index, item in enumerate(items):
         title = " ".join(item["title"].casefold().split()).rstrip(".。")
-        key = (item["file"], item["line"], title)
+        key = (item["file"], item["line"], title, _entrypoint(item), bool(item.get("conflict")))
         if (item["line"] <= 0 or item["file"] in ("<unknown>", ".")
                 or title in ("", "ocr finding", "openqodex finding")):
             key = index
@@ -76,7 +81,8 @@ def merge_duplicates(items: list[dict], warnings: list[str]) -> list[dict]:
             continue
         status = item["verification"]["status"]
         if (type(target) is not int or not 0 <= target < i or target in removed
-                or status == "unverified" or items[target]["verification"]["status"] != status):
+                or status == "unverified" or items[target]["verification"]["status"] != status
+                or _entrypoint(item) != _entrypoint(items[target])):
             warnings.append(f"invalid or conflicting duplicate_of for finding_index: {i}")
             continue
         items[target]["candidate_indices"].append(i)

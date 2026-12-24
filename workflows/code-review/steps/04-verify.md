@@ -30,9 +30,10 @@ Taste principle, successful gate or a more desirable implementation.
 4. Use refuted for a disproven claim or behavior explicitly allowed by the
    contract. Use unverified for missing guarantees or inconclusive evidence.
    Explain the missing evidence or contradiction in rationale.
-5. Only for matching confirmed or refuted decisions with the same cause and
-   remedy, set duplicate_of to the earliest root index. Verify each index
-   independently even then.
+5. Only for matching confirmed or refuted decisions with the same entrypoint,
+   cause and remedy, set duplicate_of to the earliest root index. Verify each
+   index independently even then. An unresolved conflict on another entrypoint
+   does not determine this decision.
 
 Resolve the current version and precedence independently before choosing a
 status. If two binding sources conflict without a precedence rule, return

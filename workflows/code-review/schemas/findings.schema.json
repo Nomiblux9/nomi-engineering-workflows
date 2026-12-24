@@ -50,6 +50,11 @@
         "rule_id": {
           "type": "string"
         },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Qualified caller symbol for the behavior being reviewed."
+        },
         "severity": {
           "enum": [
             "critical",

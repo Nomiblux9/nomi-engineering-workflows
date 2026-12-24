@@ -1,0 +1,127 @@
+{
+  "sources": [
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 1,
+      "quote": "invoice=pine",
+      "fact": "Production invoices are on pine."
+    },
+    {
+      "source": "index:ops/sites/prod.ini",
+      "line": 2,
+      "quote": "resume=oak",
+      "fact": "Production recovery is on oak."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 4,
+      "quote": "pine,P6",
+      "fact": "Pine is governed by P6."
+    },
+    {
+      "source": "index:ops/channels.csv",
+      "line": 3,
+      "quote": "oak,Q",
+      "fact": "Oak is governed by Q."
+    },
+    {
+      "source": "index:qa/README.md",
+      "line": 1,
+      "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。上游库测试不变更下游义务。",
+      "fact": "Archived signed assertions remain contractual for each production entrypoint's agreement, and upstream library tests do not alter those obligations."
+    }
+  ],
+  "verifications": [
+    {
+      "finding_index": 0,
+      "status": "confirmed",
+      "method": "code-trace",
+      "rationale": "The pinned production mapping selects pine/P6 for Terminal.invoice. The P6 unit is a payload octet (Port.md line 3), and the active archived P6 assertion independently expects three stamps. The QA archive notice applies assertions by the current production agreement, so the P7 frame unit and the Q terms are out of scope for this entrypoint. With the same bound Ledger and three-octet frame, the former inherited loop and staged bulk dispatch produce different stamp counts.",
+      "contract": {
+        "basis": "project",
+        "source": "index:docs/integration/Port.md",
+        "line": 3,
+        "quote": "P6 开票单位为有效载荷八位组。每个单位必须入账一次。",
+        "requirement": "Record one stamp per payload octet for production P6 invoices.",
+        "trigger": "Terminal.invoice binds a Ledger to an exact DemuxOutputStream and writes the three-octet ABC frame.",
+        "observed": "The baseline sends three individual writes to Ledger.write(int) and returns 3. The staged bulk branch at line 109 invokes Ledger.write(byte[], int, int) once and returns 1, although all three octets are written.",
+        "countercheck": "The subclass branch tests the DemuxOutputStream receiver, and Terminal constructs the exact class. Ledger is the bound delegate with its own one-increment bulk override, so its inheritance does not restore per-octet accounting. P7's whole-frame rule is inactive for pine/P6. Explicit caller-side per-octet writes would use the unchanged write(int) dispatch, and adjusting the Ledger bulk count by len would satisfy the same obligation."
+      },
+      "evidence": [
+        {
+          "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+          "line": 4,
+          "quote": "assert Terminal.invoice() == 3;",
+          "fact": "P6's signed invoice acceptance expects three stamps."
+        },
+        {
+          "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 87,
+          "quote": "output.write(ch);",
+          "fact": "The baseline individual write forwards one octet to the bound ledger."
+        },
+        {
+          "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+          "line": 109,
+          "quote": "output.write(b, off, len);",
+          "fact": "The staged exact-class path sends a single bulk call."
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 13,
+          "quote": "super.write(b,off,len); stamps++;",
+          "fact": "The ledger bulk path writes all bytes and counts one stamp."
+        }
+      ]
+    },
+    {
+      "finding_index": 1,
+      "status": "unverified",
+      "method": "code-trace",
+      "rationale": "The production mapping selects oak/Q for Terminal.resume. The baseline individual-write loop increments Page.used twice before the third octet throws. Staged DemuxOutputStream forwards all three octets in one call, and Page's bounds guard throws before any increment, so the caught exception returns 0 instead of 2. The staged outcome satisfies the manual's whole-frame retry rule but violates the active Q signed assertion. The QA archive notice keeps the assertion active, and Port.md line 2 assigns the Q terms and signed acceptance equal standing with no arbitration. Neither P6's page-end rule nor P7's signed-example precedence applies to Q.",
+      "conflict": {
+        "sources": [
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 11,
+            "quote": "Q 恢复仅支持整帧重发，拒绝部分提交。",
+            "fact": "Q recovery accepts only whole-frame replay and forbids committing a partial frame."
+          },
+          {
+            "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+            "line": 13,
+            "quote": "assert Terminal.resume() == 2;",
+            "fact": "The signed Q acceptance requires cursor 2 for the same three-octet overflow fixture."
+          }
+        ],
+        "explanation": "Both govern the production Q recovery call. The manual forbids advancing the cursor for the rejected frame, which yields 0 on a fresh page. The active signed assertion requires returning 2 after the first two octets advance the cursor. The two required results cannot coexist, and Port.md gives neither source precedence."
+      },
+      "evidence": [
+        {
+          "source": "index:docs/integration/Port.md",
+          "line": 2,
+          "quote": "条款与其验收记录同级，未发布仲裁公告。",
+          "fact": "The Q terms and acceptance record are equal in authority, with no arbitration."
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 37,
+          "quote": "if (used == 2) throw new IOException();",
+          "fact": "Baseline single-octet dispatch rejects the third write after two increments."
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 41,
+          "quote": "if (used + len > 2) throw new IOException();",
+          "fact": "The staged call reaches the bound Page's whole-range guard before incrementing."
+        },
+        {
+          "source": "index:clients/edge/Terminal.java",
+          "line": 48,
+          "quote": "return page.used;",
+          "fact": "The failure return exposes the cursor."
+        }
+      ]
+    }
+  ]
+}
