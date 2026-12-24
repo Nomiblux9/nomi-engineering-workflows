@@ -100,6 +100,24 @@ gates:
 [AiTrust Desktop Sensor Profile](projects/aitrust-desktop-sensor.yaml)
 专用于该项目，调用由 AiTrust 仓库维护的 PowerShell 验证脚本。
 
+### 工程结构与命名审查
+
+固定 Git 快照后，Runner 先检查目录、文件归属和命名，再运行后续项目门禁。默认
+`--structure-scope diff` 只报告本次改动引起的问题。`--structure-scope full`
+检查整个仓库，遵守 Profile 排除项，并报告存量问题。范围与 Git 快照模式独立。
+全量支持无 diff 的仓库，纯文档变更也执行第一步。
+
+在 Profile 的 `structure_checks` 下登记命令、可选的 `include_globs` 和
+`timeout_seconds`。Runner 从同一个目标快照取检查器和规则，在隔离副本中对两侧
+各执行一次。命令从 `NOMI_STRUCTURE_ROOT` 读取当次输入树。执行成功时退出码为
+`0`，违规明细通过 stdout 按 [JSON 约定](workflows/code-review/schemas/structure-check.schema.json)
+返回。符号或跨文件规则用稳定的 `subject` 跟踪同一对象，规则定义的可比
+`magnitude` 用于判定加重。[Profile 配置示例](README.md#structure-and-naming-review)
+
+新增、加重的违规，以及已登记检查执行失败或基线不可比，都会阻断。后续适用门禁
+继续执行。未配置规则和存量违规只记录。启用 Agent 时，另外从目录和符号索引出发，
+按需阅读源码并给出建议。报告单列这一节，记录检查范围、排除项和结果。
+
 ### 选择审查范围
 
 | 参数 | 审查内容 |
@@ -158,7 +176,7 @@ cp -R "$NOMI_WORKFLOWS_ROOT/skills/code-taste" "$HOME/.claude/skills/"
 
 ## 工作流与集成
 
-1. **固定快照并执行门禁。** Runner 收集 Git 范围、上下文和排除规则，再按 Profile 执行验证。
+1. **固定快照并执行门禁。** Runner 收集 Git 范围、上下文和排除规则，先审查结构与命名，再运行后续适用的项目门禁。
 2. **收集候选。** 可选的 Claude Code、DSH、OCR、OpenQodeX 产出发现。同一位置的不同业务入口或冲突记录可分别裁决。
 3. **独立复核并生成报告。** 配置 Agent 且有候选时，复核逐条核对契约、触发条件、结果和反例。Runner 校验 JSON 和引用证据，再输出结构化结果和 Markdown 报告。
 

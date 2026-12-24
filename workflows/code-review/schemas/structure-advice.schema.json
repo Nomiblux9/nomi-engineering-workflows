@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["coverage", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "coverage": {"type": "string", "minLength": 1},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "title", "change", "related_paths", "sources", "impact", "suggestion"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "line": {"type": "integer", "minimum": 1},
+          "title": {"type": "string", "minLength": 1},
+          "change": {"enum": ["changed", "existing"]},
+          "related_paths": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "impact": {"type": "string", "minLength": 1},
+          "suggestion": {"type": "string", "minLength": 1},
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["source", "line", "quote", "fact"],
+              "additionalProperties": false,
+              "properties": {
+                "source": {"type": "string", "minLength": 1},
+                "line": {"type": "integer", "minimum": 1},
+                "quote": {"type": "string", "minLength": 1},
+                "fact": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

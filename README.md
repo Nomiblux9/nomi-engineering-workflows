@@ -164,6 +164,51 @@ After implementation, invoke `/nomi-code-review` on the intended snapshot.
 Choose `working-tree` for current unstaged edits or `staged` for the index
 you intend to commit.
 
+## Structure and naming review
+
+The runner starts this step after pinning the snapshot and before the project
+gates. The default `--structure-scope diff` reports issues caused by the change.
+Use `--structure-scope full` for a repository-wide review, including existing
+issues and clean snapshots. Full scope honors the profile's exclusions and is
+independent of the Git snapshot mode. Docs-only changes still run this step.
+
+Register a check in a project profile. This example runs a checker delivered
+with the target project:
+
+```yaml
+structure_checks:
+  python-names:
+    command: ["python3", "tools/check_names.py"]
+    include_globs: ["src/*", "tests/*"]
+    timeout_seconds: 60
+```
+
+The runner runs the same target snapshot's checker and configuration twice,
+each in a fresh copy. The checker runs from the target checkout copy and
+reads the input tree from `NOMI_STRUCTURE_ROOT`. That tree contains the
+registered paths after project exclusions. The checker must exit zero when it
+successfully evaluates the input, including when it finds violations. Its stdout
+must match the [checker JSON schema](workflows/code-review/schemas/structure-check.schema.json).
+Use stderr for diagnostics. For example:
+
+```json
+{"violations":[{"rule_id":"PY-NAME","path":"src/BadName.py","message":"Use snake_case"}]}
+```
+
+For single-file rules the path is the default identity, with Git-detected
+renames carried across the comparison. For symbol or cross-file rules, supply
+a stable `subject` per rule that survives renames and moves. Use
+`related_paths` for other involved locations. Optional integer `magnitude`
+measures the severity of the same violation, with larger values indicating
+an objectively worse result.
+
+New and worsened violations, checker failures, and incomparable results block
+the review. Applicable later gates still run. Unconfigured checks and existing
+violations do not block. When an adapter is selected, a separate read-only
+structure pass starts with the file and symbol index. Its opinions remain
+advisory. The Markdown report and `review.json` display structure results
+separately, including scope, coverage, exclusions, and logs.
+
 ## Choosing a review snapshot
 
 The CLI prints the resolved mode and Git tree ID. Use a fresh output directory
@@ -218,24 +263,27 @@ for other indices survive.
 For `code-review`, `workflow.yaml` drives these steps:
 
 1. `collect_context` — pin the selected Git tree and collect changes,
-   project context file, and exclusions. Pure docs changes return `SKIPPED`.
-2. `deterministic_verification` — copy the configured verification source into
+   project context file, and exclusions. Identify docs-only changes for later
+   code gate skipping.
+2. `structure_review` — run configured structure checks and optional Agent
+   advice, including on docs-only changes.
+3. `deterministic_verification` — copy the configured verification source into
    a disposable directory and run the L3 project command there. Any non-zero
    exit, missing tool, or timeout returns deterministic `BLOCKED`.
-3. `semantic_review` — optional agent step via an adapter, response validated
+4. `semantic_review` — optional agent step via an adapter, response validated
    against `schemas/findings.schema.json`.
-4. `ocr_review` — optional Alibaba Open Code Review via `--instrument ocr`.
-5. `openqodex_review` — optional OpenQodeX via `--instrument openqodex`.
-6. `merge_findings` — group matching paths, lines, normalized titles, entrypoints and
+5. `ocr_review` — optional Alibaba Open Code Review via `--instrument ocr`.
+6. `openqodex_review` — optional OpenQodeX via `--instrument openqodex`.
+7. `merge_findings` — group matching paths, lines, normalized titles, entrypoints and
    conflict presence in `candidates.json`. Keep all observations, sources, rule IDs and highest severity.
-7. `verify_findings` — one fresh adapter invocation checks every grouped claim
+8. `verify_findings` — one fresh adapter invocation checks every grouped claim
    against the pinned tree, including tool findings if semantic review failed.
    Empty input or no adapter skips this step.
-8. `filter_findings` — apply independent decisions. A zero-based `duplicate_of`
+9. `filter_findings` — apply independent decisions. A zero-based `duplicate_of`
    can join differently worded claims only to an earlier root with the same
    entrypoint and confirmed or refuted outcome. Conflicts retain both and degrade coverage.
    Final `candidate_indices` link back to the original verification inputs.
-9. `generate_report` — validate against `schemas/review.schema.json` and write
+10. `generate_report` — validate against `schemas/review.schema.json` and write
    `review.json` and `report.md`.
 
 ### Code Taste in review

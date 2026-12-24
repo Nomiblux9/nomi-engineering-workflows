@@ -18,6 +18,7 @@ from typing import Any, Mapping
 import jsonschema
 import yaml
 
+from . import structure
 from .adapters import AdapterError, AgentAdapter, AgentRequest
 from .findings import group_candidates, merge_duplicates, prepare
 from .taste import TasteSelection, select_taste
@@ -442,6 +443,95 @@ def _checked_conflict(value: Any, repo: Path | None, scope: dict, warnings: list
     return None
 
 
+def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode):
+    files, excluded = structure.inventory(snapshot, scope["exclusion_patterns"])
+    directory = out / "structure"
+    automatic = structure.run_checks(snapshot, scope, profile.get("structure_checks", {}), mode,
+                                     directory / "checks", _schema_path(wf_dir, step["check_schema"]))
+    result = {"scope": mode, "exclusion_patterns": scope["exclusion_patterns"], "excluded_paths": excluded,
+              "included_file_count": len(files), "rules_tree": scope["tree"], "automatic": automatic,
+              "advisory": {"status": "NOT_RUN", "reason": "no agent adapter selected", "findings": []}}
+    if adapter is None:
+        return result
+    if mode == "diff" and not scope["changed_files"]:
+        result["advisory"]["reason"] = "no changes in scope"
+        return result
+
+    index_path = directory / "index.txt"
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        structure.write_index(snapshot, files, index_path)
+    except OSError as exc:
+        result["advisory"].update(status="ERROR", reason=str(exc))
+        return result
+    schema = _schema_path(wf_dir, step["response_schema"])
+    prompt = (wf_dir / step["prompt"]).read_text(encoding="utf-8")
+    prompt += "\n\n### Pinned structure input\n" + json.dumps({
+        "scope": mode, "tree": scope["tree"], "index": str(index_path),
+        "changed_paths": scope["changed_files"], "exclude_globs": scope["exclusion_patterns"],
+        "context": scope.get("context_text"),
+    }, ensure_ascii=False)
+    data, state = _run_agent_step(adapter, step["id"], prompt, schema, snapshot, out,
+                                  int(profile.get("agent_timeout_seconds", 900)), {})
+    result["advisory"] = {**state, "index": str(index_path), "findings": []}
+    if data is None:
+        return result
+    advice = result["advisory"]
+    try:
+        jsonschema.validate(data, schema)
+    except jsonschema.ValidationError as exc:
+        advice.update(status="ERROR", error=f"Invalid structure advice ({exc.validator})")
+        return result
+    advice["coverage"] = data["coverage"]
+    included = set(files)
+    changed = set(scope["changed_files"])
+    warnings = []
+    for finding in data["findings"]:
+        paths = {finding["file"], *finding["related_paths"]}
+        if finding["file"] not in included or not paths <= included | changed:
+            warnings.append("Structure opinion references a path outside the review scope")
+            continue
+        if (finding["change"] == "changed" and not paths & changed
+                or mode == "diff" and finding["change"] != "changed"):
+            warnings.append("Structure opinion has no applicable changed path")
+            continue
+        citations = _checked_sources(finding["sources"], snapshot, scope, warnings)
+        if len(citations) == len(finding["sources"]):
+            advice["findings"].append({**finding, "facts": {"status": "NOT_RUN"}})
+    if warnings:
+        advice.update(status="PARTIAL", warnings=warnings)
+    return result
+
+
+STRUCTURE_FACTS_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["index", "status", "rationale"],
+        "additionalProperties": False,
+        "properties": {
+            "index": {"type": "integer", "minimum": 0},
+            "status": {"enum": ["supported", "unsupported", "uncertain"]},
+            "rationale": {"type": "string", "minLength": 1},
+        },
+    },
+}
+
+
+def _structure_facts(findings, checks):
+    if not findings or not isinstance(checks, list):
+        return
+    validator = jsonschema.Draft202012Validator(STRUCTURE_FACTS_SCHEMA["items"])
+    checked = {}
+    for item in checks:
+        if validator.is_valid(item) and item["index"] < len(findings):
+            index = item["index"]
+            checked[index] = None if index in checked else item
+    for index, item in checked.items():
+        if item is not None:
+            findings[index]["facts"] = {key: item[key] for key in ("status", "rationale")}
+
+
 def merge_verification(
     semantic: dict[str, Any] | None,
     verification: dict[str, Any] | None,
@@ -520,6 +610,50 @@ def _md_cell(value: Any) -> str:
     return " ".join(text.split()).replace("|", "\\|")
 
 
+def _render_structure(result: dict) -> list[str]:
+    auto, advice = result["automatic"], result["advisory"]
+    lines = ["## Structure and naming", "", f"- Scope: `{result['scope']}`",
+             f"- Included files: {result['included_file_count']}",
+             f"- Automatic checks: **{auto['status']}** (rules tree `{result['rules_tree']}`)",
+             f"- Agent review: **{advice['status']}**"]
+    patterns = ", ".join(f"`{_md_cell(pattern)}`" for pattern in result["exclusion_patterns"])
+    lines.append(f"- Exclusion patterns: {patterns or '(none)'}")
+    if result["excluded_paths"]:
+        lines.append("- Excluded paths:")
+        lines.extend(f"  - `{_md_cell(path)}`" for path in result["excluded_paths"])
+    for key in ("reason", "error", "coverage"):
+        if advice.get(key):
+            lines.append(f"- Agent {key}: {_md_cell(advice[key])}")
+    lines.extend(f"- Agent warning: {_md_cell(warning)}" for warning in advice.get("warnings", []))
+    if auto.get("error"):
+        lines.append(f"- Check error: {_md_cell(auto['error'])}")
+    for check in auto["checks"]:
+        lines.extend(["", f"### {_md_cell(check['id'])} — {check['status']}"])
+        if check.get("error"):
+            lines.append(f"- Error: {_md_cell(check['error'])}")
+        for side, run in check["runs"].items():
+            if "stdout_log" in run:
+                lines.append(f"- {side}: `{run['stdout_log']}` · `{run['stderr_log']}`")
+        for item in check["violations"]:
+            related = ", ".join(item.get("related_paths", []))
+            location = f"{item['path']}:{item['line']}" if "line" in item else item["path"]
+            detail = f" (related: {_md_cell(related)})" if related else ""
+            if item["change"] == "worsened":
+                detail += f" (magnitude: {item['baseline']['magnitude']} → {item['magnitude']})"
+            lines.append(f"- **{item['change']}** `{_md_cell(item['rule_id'])}` at `{_md_cell(location)}`: "
+                         f"{_md_cell(item['message'])}{detail}")
+    for opinion in advice["findings"]:
+        lines.extend(["", f"### {_md_cell(opinion['title'])} — {opinion['change']} suggestion",
+                      f"- Location: `{_md_cell(opinion['file'])}:{opinion['line']}`",
+                      f"- Impact: {_md_cell(opinion['impact'])}", f"- Suggestion: {_md_cell(opinion['suggestion'])}",
+                      f"- Independent fact check: {opinion['facts']['status']}"])
+        if opinion["facts"].get("rationale"):
+            lines.append(f"  - {_md_cell(opinion['facts']['rationale'])}")
+        for citation in opinion["sources"]:
+            lines.append(f"- Evidence: `{_md_cell(citation['source'])}:{citation['line']}` — {_md_cell(citation['fact'])}")
+    return [*lines, ""]
+
+
 def _render_markdown(review: dict[str, Any]) -> str:
     scope = review["scope"]
     deterministic = review["deterministic"]
@@ -548,6 +682,8 @@ def _render_markdown(review: dict[str, Any]) -> str:
     else:
         lines.append("  - (none matched changed files)")
     lines.append("")
+    if "structure" in review:
+        lines.extend(_render_structure(review["structure"]))
     lines.append("## 2. Deterministic Pyramid evidence")
     lines.append("")
     lines.append(f"- Gate status: **{deterministic['status']}**")
@@ -707,9 +843,12 @@ def run_review(
     head: str | None = None,
     taste: bool = True,
     taste_mode: str = "auto",
+    structure_scope: str = "diff",
 ) -> tuple[dict[str, Any], Path, Path]:
     if taste_mode not in ("auto", "lite", "full"):
         raise WorkflowError(f"Unknown Taste mode: {taste_mode}")
+    if structure_scope not in ("diff", "full"):
+        raise WorkflowError(f"Unknown structure scope: {structure_scope}")
     wf_dir = workflow_dir(workflow, home)
     manifest = load_manifest(wf_dir / "workflow.yaml")
     if manifest["name"] != workflow:
@@ -720,17 +859,18 @@ def run_review(
         snapshot = Path(tmp).resolve() / "repo"
         scope = _scope(Path(repo), snapshot, profile, mode, base, head)
         return _execute(wf_dir, manifest, profile, scope, snapshot, Path(out_dir).resolve(),
-                        adapter, instruments, user_override_reason, taste_mode if taste else "off")
+                        adapter, instruments, user_override_reason, taste_mode if taste else "off", structure_scope)
 
 
-def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, instruments, user_override_reason, taste_mode):
+def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, instruments,
+             user_override_reason, taste_mode, structure_scope):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     write_json(out_path / "steps" / "collect_context.json", scope)
     orchestration_cfg = profile.get("orchestration", {})
     strategy = orchestration_cfg.get("strategy", "pstack-style evidence-first baseline review")
     rationale = orchestration_cfg.get(
         "rationale",
-        "Run the project's full deterministic baseline, then collect optional advisory semantic evidence; deterministic failures cannot be waived.",
+        "Review structure and naming, run applicable project gates, then collect optional semantic evidence.",
     )
 
     steps: dict[str, Any] = {step["id"]: {"type": step["type"], "status": "PENDING"} for step in manifest["steps"]}
@@ -744,6 +884,16 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     instrument_records: dict[str, dict[str, Any]] = {}
     claims = []
     grouped = []
+    steps["collect_context"]["status"] = "COMPLETED"
+    structure_result = None
+    structure_findings = []
+    structure_blockers = []
+    if "structure_review" in steps:
+        step = next(item for item in manifest["steps"] if item["id"] == "structure_review")
+        structure_result = _review_structure(step, wf_dir, profile, scope, repo_root, out_path, adapter, structure_scope)
+        steps[step["id"]]["status"] = "COMPLETED"
+        structure_blockers = structure.blockers(structure_result["automatic"])
+        structure_findings = structure_result["advisory"]["findings"]
     selection = TasteSelection({"status": "DISABLED" if taste_mode == "off" else "NOT_RUN"})
     if taste_mode != "off" and adapter is not None and not scope["docs_only"]:
         selection = select_taste(wf_dir.parents[1] / "skills" / "code-taste", repo_root, scope["changed_files"])
@@ -751,7 +901,6 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     taste_record["mode"] = taste_mode
 
     if scope["docs_only"]:
-        steps["collect_context"]["status"] = "COMPLETED"
         for step in manifest["steps"]:
             if step["type"] in {"project_gate", "agent", "review_instrument"}:
                 steps[step["id"]]["status"] = "SKIPPED"
@@ -766,11 +915,12 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
         steps["filter_findings"]["status"] = "COMPLETED"
         steps["generate_report"]["status"] = "PENDING"
         advisory_status = "NOT_RUN"
-        blockers: list[str] = []
-        verdict = "SKIPPED"
+        blockers = structure_blockers.copy()
+        verdict = "BLOCKED" if blockers else "SKIPPED"
     else:
-        steps["collect_context"]["status"] = "COMPLETED"
         for step in manifest["steps"]:
+            if step["id"] == "structure_review":
+                continue
             if step["type"] == "project_gate":
                 log_dir = out_path if not gates else out_path / "gates" / str(len(gates) + 1)
                 result, status = run_project_gate(repo_root, profile, step["gate"], log_dir)
@@ -778,7 +928,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 deterministic = _aggregate(gates)
                 steps[step["id"]].update(status=status, details=gates[-1])
             elif step["type"] == "agent":
-                if step["id"] == "verify_findings" and not grouped:
+                if step["id"] == "verify_findings" and not grouped and not structure_findings:
                     steps[step["id"]]["status"] = "NOT_RUN"
                     advisory_steps[step["id"]] = {"status": "NOT_RUN", "reason": "no advisory candidates"}
                     continue
@@ -808,6 +958,14 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 prompt += "\n\n### Project context\n\n" + (scope.get("context_text") or "(context file absent or empty — mark Spec not reviewed)")
                 if step["id"] == "verify_findings":
                     prompt += "\n\n### Candidate findings to verify\n\n" + json.dumps({"findings": grouped}, ensure_ascii=False, indent=2)
+                    if structure_findings:
+                        schema["properties"]["structure_facts"] = STRUCTURE_FACTS_SCHEMA
+                        schema["required"].append("structure_facts")
+                        prompt += ("\n\n### Structure and naming opinions\n"
+                                   "Return one zero-based structure_facts decision per opinion on whether "
+                                   "the cited facts and observed impact are supported. Do not decide whether "
+                                   "to adopt the suggestion or change the gate verdict.\n"
+                                   + json.dumps(structure_findings, ensure_ascii=False))
                 prompt += "\n\n### Deterministic gate status\n\n" + json.dumps(
                     {"status": deterministic["status"], "gates": [
                         {key: gate[key] for key in ("step_id", "status", "returncode", "error", "stdout_log", "stderr_log")}
@@ -838,6 +996,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                         claims.extend(data["findings"])
                     elif step["id"] == "verify_findings":
                         verification = data
+                        _structure_facts(structure_findings, data.get("structure_facts"))
             elif step["type"] == "review_instrument":
                 name = str(step["instrument"])
                 instrument = instrument_map.get(name)
@@ -908,7 +1067,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
             advisory_status = "PARTIAL"
         else:
             advisory_status = "NOT_RUN"
-        blockers = []
+        blockers = structure_blockers.copy()
         if not gates:
             blockers.append("No deterministic gate was run")
         elif (manifest.get("policy", {}).get("deterministic_gate_cannot_be_waived")
@@ -951,6 +1110,8 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
         "user_override": None,
         "steps": steps,
     }
+    if structure_result is not None:
+        review["structure"] = structure_result
     if user_override_reason:
         review["user_override"] = {"reason": user_override_reason, "recorded_at": utc_now()}
         review["verdict"] = "USER_OVERRIDE"

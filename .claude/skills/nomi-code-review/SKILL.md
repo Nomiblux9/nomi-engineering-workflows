@@ -48,6 +48,9 @@ If the runner is unavailable, stop and show the user the install commands from
 - Use `--mode staged` for pre-commit, `--mode working-tree` for all current
   files, or `--mode range --base <commit> --head <commit>` for a commit range.
   Without a specific request, auto selects the index when staged changes exist.
+- Structure and naming review focuses on the diff by default. Pass
+  `--structure-scope full` when the user asks for a repository-wide structure
+  or naming review, independently of the Git snapshot mode.
 - `--out <dir>`: optional. Omit it to use the runner default under
   `<root>\runs`, or pass a user-chosen output directory.
 - **Default advisory set:** for a normal review always pass
@@ -90,11 +93,13 @@ exit code alone. Report, in this order:
 
 1. Final verdict and deterministic status, each gate in `deterministic.gates`, and blockers.
 2. Resolved mode, tree ID, reviewed and excluded files, docs-only/skipped state, and Spec context status.
-3. Each advisory source separately: `advisory.adapter` and its `steps`
+3. The `structure` section, including scope, check failures, new or worsened
+   violations, any reported existing issues, and Agent opinions with coverage.
+4. Each other advisory source separately: `advisory.adapter` and its `steps`
    (`claude` by default), then `advisory.instruments.ocr` and `.openqodex`
    status, finding count, and any error or warning. State clearly when a tool
    did not run, was partial, or failed (for example missing login/provider).
-4. Actionable findings grouped by source, preserving severity and verification
+5. Actionable findings grouped by source, preserving severity and verification
    status (`confirmed` / `refuted` / `unverified`). Keep advisory findings
    separate from deterministic blockers.
 

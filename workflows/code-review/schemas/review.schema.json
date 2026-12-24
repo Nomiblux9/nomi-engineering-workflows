@@ -39,6 +39,53 @@
       },
       "additionalProperties": true
     },
+    "structure": {
+      "type": "object",
+      "required": ["scope", "rules_tree", "included_file_count", "exclusion_patterns", "excluded_paths", "automatic", "advisory"],
+      "properties": {
+        "scope": { "enum": ["diff", "full"] },
+        "rules_tree": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+        "included_file_count": { "type": "integer", "minimum": 0 },
+        "exclusion_patterns": { "type": "array", "items": { "type": "string" } },
+        "excluded_paths": { "$ref": "#/$defs/strings" },
+        "automatic": {
+          "type": "object",
+          "required": ["status", "checks"],
+          "properties": {
+            "status": { "enum": ["NOT_CONFIGURED", "PASS", "BLOCKED"] },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "status", "runs", "violations", "duration_seconds"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "status": { "enum": ["PASS", "BLOCKED"] },
+                  "runs": { "type": "object" },
+                  "violations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["rule_id", "path", "message", "change"],
+                      "properties": { "change": { "enum": ["new", "worsened", "existing"] } }
+                    }
+                  },
+                  "duration_seconds": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "advisory": {
+          "type": "object",
+          "required": ["status", "findings"],
+          "properties": {
+            "status": { "enum": ["NOT_RUN", "COMPLETED", "PARTIAL", "ERROR"] },
+            "findings": { "type": "array", "items": { "type": "object" } }
+          }
+        }
+      }
+    },
     "deterministic": {
       "type": "object",
       "required": ["status", "command", "returncode", "duration_seconds"],

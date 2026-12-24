@@ -20,8 +20,9 @@ def isolated_env() -> dict[str, str]:
     return env
 
 
-def git(repo: Path, *args: str, env: dict[str, str] | None = None, allow_missing: bool = False) -> bytes:
-    proc = subprocess.run(["git", "-C", str(repo), *args], input=b"", capture_output=True,
+def git(repo: Path, *args: str, env: dict[str, str] | None = None, allow_missing: bool = False,
+        stdin: bytes = b"") -> bytes:
+    proc = subprocess.run(["git", "-C", str(repo), *args], input=stdin, capture_output=True,
                           env=isolated_env() if env is None else env)
     if allow_missing and proc.returncode == 1:
         return b""

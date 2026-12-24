@@ -36,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
                             help="auto selects staged changes if present, else working-tree")
     run_parser.add_argument("--base", help="Base commit for --mode range")
     run_parser.add_argument("--head", help="Target commit for --mode range (default HEAD)")
+    run_parser.add_argument("--structure-scope", choices=["diff", "full"], default="diff",
+                            help="Report structure and naming for this diff or the entire pinned repository")
     run_parser.add_argument("--out", default=None, help="Output directory (default: runs/<utc timestamp>)")
     run_parser.add_argument("--taste", action=argparse.BooleanOptionalAction, default=True,
                             help="Load relevant Code Taste references for agent review")
@@ -100,6 +102,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             user_override_reason=args.user_override_reason,
             instruments=instruments,
             mode=args.mode, base=args.base, head=args.head,
+            structure_scope=args.structure_scope,
         )
     except (WorkflowError, AdapterError, InstrumentError, OSError, ValueError) as exc:
         print(f"nomi-engineering-workflows: {exc}", file=sys.stderr)

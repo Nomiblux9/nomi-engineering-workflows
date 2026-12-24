@@ -39,7 +39,9 @@ class FakeAdapter:
         self.calls.append(request.step_id)
         if self.fail:
             raise AdapterError("simulated adapter outage")
-        if request.step_id == "semantic_review":
+        if request.step_id == "structure_review":
+            data = {"coverage": "fixture layout", "findings": []}
+        elif request.step_id == "semantic_review":
             data = {
                 "findings": [
                     {
@@ -181,9 +183,9 @@ class EngineTests(unittest.TestCase):
     def test_manifest_and_profile_are_valid(self) -> None:
         manifest = load_manifest(workflow_dir("code-review") / "workflow.yaml")
         self.assertEqual(manifest["name"], "code-review")
-        self.assertEqual(manifest["version"], "1.2.0")
+        self.assertEqual(manifest["version"], "1.3.0")
         self.assertEqual([step["id"] for step in manifest["steps"]], [
-            "collect_context", "deterministic_verification", "semantic_review",
+            "collect_context", "structure_review", "deterministic_verification", "semantic_review",
             "ocr_review", "openqodex_review", "merge_findings", "verify_findings", "filter_findings", "generate_report",
         ])
 
@@ -197,7 +199,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(review["scope"]["excluded_files"], ["ignored.tmp"])
         self.assertEqual(review["scope"]["context_status"], "provided")
         self.assertEqual(review["advisory"]["status"], "COMPLETED")
-        self.assertEqual(adapter.calls, ["semantic_review", "verify_findings"])
+        self.assertEqual(adapter.calls, ["structure_review", "semantic_review", "verify_findings"])
         finding = review["advisory"]["findings"][0]
         self.assertEqual(finding["verification"]["status"], "confirmed")
         self.assertEqual(len(review["advisory"]["constraint_candidates"]), 1)
@@ -231,7 +233,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(review["advisory"]["status"], "NOT_RUN")
         self.assertEqual(review["advisory"]["steps"]["semantic_review"]["status"], "NOT_RUN")
 
-    def test_docs_only_skips_gates_and_agent(self) -> None:
+    def test_docs_only_runs_structure_advice_and_skips_existing_gates(self) -> None:
         (self.repo / "docs" / "guide.md").write_text("new docs\n", encoding="utf-8")
         adapter = FakeAdapter()
         ocr = FakeInstrument("ocr", [external_finding("ocr", "should not run")])
@@ -242,7 +244,7 @@ class EngineTests(unittest.TestCase):
         )
         self.assertEqual(review["verdict"], "SKIPPED")
         self.assertEqual(review["deterministic"]["status"], "NOT_RUN")
-        self.assertEqual(adapter.calls, [])
+        self.assertEqual(adapter.calls, ["structure_review"])
         self.assertEqual(ocr.requests, [])
         self.assertEqual(openqodex.requests, [])
         self.assertEqual(review["steps"]["ocr_review"]["status"], "SKIPPED")
@@ -362,7 +364,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "BLOCKED")
         self.assertEqual(result["scope"]["mode"], "staged")
         self.assertEqual(result["scope"]["changed_files"], ["src/app.py"])
-        self.assertEqual(seen, [("value = 0", False, b"src/app.py")] * 3)
+        self.assertEqual(seen, [("value = 0", False, b"src/app.py")] * 4)
         self.assertEqual(app.read_text(), "new edit")
         self.assertEqual(subprocess.check_output(["git", "-C", str(self.repo), "show", ":src/app.py"]), b"value = 0")
         other = self.review(mode="working-tree")
@@ -417,7 +419,7 @@ class EngineTests(unittest.TestCase):
         profile = yaml.safe_load(self.profile.read_text())
         profile["gates"]["second"] = {"command": [sys.executable, "-c", "print('ok')"]}
         self.profile.write_text(yaml.safe_dump(profile))
-        manifest["steps"][2:2] = [
+        manifest["steps"][3:3] = [
             {"id": "retry", "type": "project_gate", "gate": "deterministic"},
             {"id": "extra", "type": "project_gate", "gate": "second"}]
         (wf / "workflow.yaml").write_text(yaml.safe_dump(manifest))
@@ -436,7 +438,8 @@ class EngineTests(unittest.TestCase):
         prompts = []
         class Agent(FakeAdapter):
             def invoke(self, request):
-                prompts.append(request.prompt)
+                if request.step_id != "structure_review":
+                    prompts.append(request.prompt)
                 result = super().invoke(request)
                 if request.step_id == "semantic_review":
                     result.data["findings"][0].update(file="src/Run.cs",
@@ -479,7 +482,8 @@ class EngineTests(unittest.TestCase):
         prompts = []
         class Agent(FakeAdapter):
             def invoke(self, request):
-                prompts.append(request.prompt)
+                if request.step_id != "structure_review":
+                    prompts.append(request.prompt)
                 result = super().invoke(request)
                 if request.step_id == "semantic_review":
                     result.data["findings"][0].update(file="Order.java", taste_ids=["JAVA-TASTE-004",
@@ -499,7 +503,8 @@ class EngineTests(unittest.TestCase):
         prompts = []
         class Agent(FakeAdapter):
             def invoke(self, request):
-                prompts.append(request.prompt)
+                if request.step_id != "structure_review":
+                    prompts.append(request.prompt)
                 response = super().invoke(request)
                 if request.step_id == "semantic_review":
                     response.data["findings"][0].update(file="Worker.cs", taste_ids=["CS-TASTE-005"])
@@ -593,7 +598,8 @@ class EngineTests(unittest.TestCase):
         prompts = []
         class Agent(FakeAdapter):
             def invoke(self, request):
-                prompts.append(request.prompt)
+                if request.step_id != "structure_review":
+                    prompts.append(request.prompt)
                 result = super().invoke(request)
                 if request.step_id == "semantic_review":
                     result.data["findings"][0].update(file="src/Run.cs",
@@ -634,7 +640,8 @@ class EngineTests(unittest.TestCase):
         prompts = []
         class Agent(FakeAdapter):
             def invoke(self, request):
-                prompts.append(request.prompt)
+                if request.step_id != "structure_review":
+                    prompts.append(request.prompt)
                 return super().invoke(request)
         other = dict(external_finding("ocr", " TOKEN is not forwarded. "), file="./src/app.py",
                      verification={"status": "confirmed", "rationale": "trust me"}, severity="critical",
@@ -797,7 +804,7 @@ class EngineTests(unittest.TestCase):
                 return result
         agent = Agent()
         result = self.review(adapter=agent)
-        self.assertEqual(agent.calls, ["semantic_review"])
+        self.assertEqual(agent.calls, ["structure_review", "semantic_review"])
         self.assertEqual(result["advisory"]["taste"]["status"], "NOT_APPLICABLE")
         self.assertEqual(result["advisory"]["status"], "COMPLETED")
 
@@ -876,8 +883,8 @@ class EngineTests(unittest.TestCase):
 
         result = self.review(adapter=Mutator(), instruments={"ocr": Observer("ocr")})
         self.assertEqual(result["advisory"]["status"], "COMPLETED")
-        self.assertEqual(seen[:2] + seen[3:], ["value = 2\n"] * 3)
-        self.assertIn("Protect cancellation flow", seen[2])
+        self.assertEqual(seen[:3] + seen[4:], ["value = 2\n"] * 4)
+        self.assertIn("Protect cancellation flow", seen[3])
         self.assertEqual((self.repo / "src/app.py").read_text(), "value = 2\n")
 
     def test_missing_and_empty_gate_cannot_pass(self):
@@ -937,12 +944,12 @@ class EngineTests(unittest.TestCase):
         profile["gates"]["extra"]["command"][-1] = "print('ok')"
         self.profile.write_text(yaml.safe_dump(profile))
         self.assertEqual(self.review(home=home)["verdict"], "PASS")
-        del manifest["steps"][1]
+        manifest["steps"] = [step for step in manifest["steps"] if step["id"] != "deterministic_verification"]
         (wf / "workflow.yaml").write_text(yaml.safe_dump(manifest))
         review = self.review(home=home)
         self.assertEqual(review["verdict"], "BLOCKED")
         self.assertEqual(review["deterministic"]["status"], "BLOCKED")
-        del manifest["steps"][1]
+        manifest["steps"] = [step for step in manifest["steps"] if step["id"] != "additional"]
         (wf / "workflow.yaml").write_text(yaml.safe_dump(manifest))
         review = self.review(home=home)
         self.assertEqual(review["verdict"], "BLOCKED")
