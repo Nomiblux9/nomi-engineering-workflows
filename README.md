@@ -1,74 +1,168 @@
 # Nomi Engineering Workflows
 
-**Versionable, executable, evaluable engineering workflows.** The core is
-agent-neutral: a Python runner owns deterministic steps, JSON contracts, and
-evaluation; thin adapters connect optional coding-agent CLIs for semantic steps,
-and optional advisory instruments add independent second opinions.
-Codex, Claude Code, Copilot, and DSH are consumers, not owners, of the workflow.
+**English** · [简体中文](README.zh-CN.md)
 
-Current status: **0.1.0 vertical slice**, only the `code-review` workflow is
-implemented. This is our own declarative YAML contract, not a native Codex,
-Claude, or Copilot format.
+Nomi Engineering Workflows runs evidence-first code review against local Git
+changes. The Python runner pins the review inputs, runs the target project's
+required checks, and combines their results with optional advisory findings.
+Version 0.1.0 ships the `code-review` workflow and the standalone Code Taste
+skill for coding, refactoring, and design review.
 
-[Nomi Code Taste](skills/code-taste/SKILL.md) is a standalone skill for coding, refactoring and read-only design review. The project links it under `.agents/skills/code-taste` for discovery. See the [usage and principles](skills/code-taste/README.md). The [review runner](#code-taste-in-review) loads relevant pages for agent reviews. See the [Java and C# blind benchmark](benchmarks/cr6/README.md) and [historical patches and context costs](benchmarks/cr61/README.md).
+| Task in Claude Code | Entry point | Result |
+| --- | --- | --- |
+| Review code (CR) | `/nomi-code-review` | Read-only review of a pinned Git snapshot, with a gate verdict and evidence-backed findings |
+| Write, fix, or refactor code | `/code-taste`, or project instructions in `CLAUDE.md` | Implementation and verification in the target project |
 
-For coding in this repository, agents that read repository instructions load
-Code Taste before their first edit. They check affected callers, tests and
-contract history, and surface conflicting requirements before editing the
-affected behavior. See the [repository instructions](AGENTS.md) and
-[code-writing specification](skills/code-taste/references/code-write-contracts.md).
+## Install the runner
 
-## Layout
+Code review requires Python 3.11+, Git 2.31+, and a profile for the target
+project. For Claude-powered advisory steps, a signed-in Claude Code CLI must be
+available on PATH. Check it with `claude --version`. Install the Python package
+from a clone of this repository and keep the clone available at that location.
+[Claude Code setup](https://code.claude.com/docs/en/setup)
 
-```text
-workflows/code-review/
-  workflow.yaml                 executable step graph for this runner
-  SKILL.md                      generic agent entry and principles
-  steps/                        orchestration and review/verify instructions
-  schemas/                      findings, verification, final review JSON Schema
-  scripts/                      reserved for standalone deterministic scripts
-  rules/                        L1/L2 generic rule contracts (C#, general)
-  examples/                     illustrative structured result
-  evals/                        small ground-truth benchmark seed + docs
-src/nomi_engineering_workflows/ portable Python 3 runner, schemas, evals, adapters, instruments
-adapters/                       agent adapter contracts and per-agent notes
-projects/                       L3 project profiles (AiTrust Desktop Sensor)
-knowledge/                      generic engineering knowledge / references
-CHANGELOG.md
+**macOS or Linux** — from the Nomi checkout:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/nomi-engineering-workflows list
+export NOMI_WORKFLOWS_ROOT="$PWD"
 ```
 
-Project-specific rules and verification stay in the project repository. The
-new repository does not copy AiTrust's ArchUnitNET test, Semgrep rule, CA2016
-configuration, or business knowledge. The L3 profile references them.
-
-## Quick start (Windows PowerShell)
+**Windows PowerShell** — from the Nomi checkout:
 
 ```powershell
-cd C:\Project\nomi-engineering-workflows
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\nomi-engineering-workflows.exe list
-.\.venv\Scripts\nomi-engineering-workflows.exe run code-review `
-  --project .\projects\aitrust-desktop-sensor.yaml `
-  --repo C:\Project\cpvnext-aitrust `
-  --out .\runs\aitrust-code-review
+$env:NOMI_WORKFLOWS_ROOT = (Get-Location).Path
 ```
 
-Agent steps and independent advisory reviews are opt-in at the CLI; the bundled
-Claude Code skill enables Claude, OCR, and OpenQodeX by default for its runs.
-At the CLI, select them explicitly:
+`list` should include `code-review`. Set `NOMI_WORKFLOWS_ROOT` in the shell
+that launches Claude Code. Set `NOMI_WORKFLOWS_BIN` if the skill should use a
+runner executable outside the default virtual environment.
 
-```powershell
-.\.venv\Scripts\nomi-engineering-workflows.exe run code-review `
-  --project .\projects\aitrust-desktop-sensor.yaml `
-  --repo C:\Project\cpvnext-aitrust `
-  --out .\runs\aitrust-code-review `
-  --adapter claude --instrument ocr --instrument openqodex
+## Review code in Claude Code
+
+The Nomi checkout already supplies
+[`/nomi-code-review`](.claude/skills/nomi-code-review/SKILL.md). To use it
+from another repository, copy the complete skill directory to your personal
+Claude Code skills directory. Claude Code also supports a project-local copy
+under the target repository's `.claude/skills/`.
+[Claude Code skill locations](https://code.claude.com/docs/en/skills)
+
+```sh
+mkdir -p "$HOME/.claude/skills"
+cp -R "$NOMI_WORKFLOWS_ROOT/.claude/skills/nomi-code-review" "$HOME/.claude/skills/"
+cd /absolute/path/to/target-repo
+claude
 ```
 
-On Linux/macOS use `python3 -m venv .venv`, `.venv/bin/python`, and
-`.venv/bin/nomi-engineering-workflows`. `python -m nomi_engineering_workflows` is equivalent when the
-package is installed or `src/` is on `PYTHONPATH`.
+In PowerShell, use
+`New-Item -ItemType Directory -Force "$HOME/.claude/skills"` then
+`Copy-Item -Recurse "$env:NOMI_WORKFLOWS_ROOT/.claude/skills/nomi-code-review" "$HOME/.claude/skills/"`.
+Launch `claude` in the target repository and enter one of these requests:
+
+```text
+/nomi-code-review Review staged changes using the profile /absolute/path/to/project.yaml.
+/nomi-code-review Review staged changes using the profile /absolute/path/to/project.yaml. Run Claude review and verification only. Skip OCR and OpenQodeX.
+/nomi-code-review Run deterministic checks only on the working tree using /absolute/path/to/project.yaml.
+```
+
+A regular skill invocation selects Claude, OCR, and OpenQodeX. The latter two
+are separate tools with their own prerequisites. The runner invokes Claude
+once for semantic review and again for independent verification when there
+are candidates. For a smaller advisory run, explicitly skip OCR and OpenQodeX.
+The raw CLI runs deterministic checks by default:
+
+```sh
+"$NOMI_WORKFLOWS_ROOT/.venv/bin/nomi-engineering-workflows" run code-review \
+  --project /absolute/path/to/project.yaml \
+  --repo /absolute/path/to/target-repo \
+  --mode staged --adapter claude
+```
+
+On Windows, use
+`& "$env:NOMI_WORKFLOWS_ROOT/.venv/Scripts/nomi-engineering-workflows.exe"`
+with the same arguments. Omit `--adapter claude` for deterministic checks
+only. Add `--instrument ocr` or `--instrument openqodex` to run either tool.
+
+### Configure the target profile
+
+The profile defines the actual tests, build, or analysis required for the
+target project. These commands run on a disposable copy. Install their
+dependencies in the runner environment and use commands that work from a clean
+copy. The following example is for a Python project with `unittest` tests in
+`tests/` and any dependencies already installed for `python3`:
+
+```yaml
+name: my-project
+workflow: code-review
+gates:
+  deterministic:
+    source: "."
+    cwd: "."
+    command: ["python3", "-m", "unittest", "discover", "-s", "tests"]
+    timeout_seconds: 300
+```
+
+Use the target project's actual gate command and interpreter, such as an
+absolute interpreter path or `["py", "-3", ...]` on Windows. Optional
+`context_file` and `exclusions_file` paths are relative to the target repo.
+The bundled [AiTrust Desktop Sensor profile](projects/aitrust-desktop-sensor.yaml)
+is specific to that project and invokes its own PowerShell verification assets.
+
+### Read the results
+
+Open the printed `report.md` for the verdict and `review.json` for the exact
+scope, gate evidence, advisory tool status, and effective finding decisions.
+Gate failures produce `BLOCKED`. Advisory findings and tool failures are
+reported separately. Treat a finding as established when it is independently
+`confirmed`. Use the cited evidence to investigate an `unverified` finding.
+CLI exit code `0` covers `PASS`, `SKIPPED`, and `USER_OVERRIDE`, `2`
+means `BLOCKED`, and `1` means an input or runtime error.
+
+## Write or refactor code in Claude Code
+
+Install the complete [Code Taste skill](skills/code-taste/README.md), including
+its reference files. Coding through this skill works directly in the target
+repository. It requires no Python runner or project profile.
+
+```sh
+mkdir -p "$HOME/.claude/skills"
+cp -R "$NOMI_WORKFLOWS_ROOT/skills/code-taste" "$HOME/.claude/skills/"
+```
+
+In PowerShell, use
+`Copy-Item -Recurse "$env:NOMI_WORKFLOWS_ROOT/skills/code-taste" "$HOME/.claude/skills/"`.
+Start Claude Code in the target repository and invoke the skill explicitly:
+
+```text
+/code-taste Fix the cancellation bug in the export job. Preserve resource cleanup behavior and run the relevant tests.
+```
+
+For ordinary coding requests, add a short rule to the target project's
+`CLAUDE.md`:
+
+```markdown
+For implementation, bug fixes, and refactoring, load the code-taste skill before
+the first edit. For changes that could affect existing behavior, follow its
+contract discovery procedure. Check callers, tests, and applicable contract
+history. Surface any unresolved conflict that would change the implementation
+and ask for a decision before editing the affected behavior.
+```
+
+If the project's `AGENTS.md` already contains these instructions, import it
+with a standalone `@AGENTS.md` line in `CLAUDE.md`. This Nomi checkout already
+has the coding rule in [AGENTS.md](AGENTS.md). Use `/memory` to see which
+project instruction files Claude Code loaded. The full procedure and examples
+live in the [coding contract guide](skills/code-taste/references/code-write-contracts.md).
+[Claude Code project instructions and imports](https://code.claude.com/docs/en/memory)
+
+After implementation, invoke `/nomi-code-review` on the intended snapshot.
+Choose `working-tree` for current unstaged edits or `staged` for the index
+you intend to commit.
 
 ## Choosing a review snapshot
 
@@ -101,8 +195,10 @@ isolate changes between steps but do not sandbox executable project commands.
 Only ordinary non-executable files matching `README.md`, `CHANGELOG.md`,
 `CONTRIBUTING.md`, `docs/*.md` or `docs/*.rst` may skip by default. Profile
 `docs_only_globs` replaces this case-sensitive list (fnmatch, * spans /).
-An empty list disables skipping. Both paths of renames and excluded changes
-count toward the decision. An empty review scope still runs the baseline.
+Include `README.zh-CN.md` in the profile list if changes to that file should
+qualify for skipping. An empty list disables skipping. Both paths of renames
+and excluded changes count toward the decision. An empty review scope still
+runs the baseline.
 
 Every manifest `project_gate` invocation is required. Add another step with
 a distinct step ID and a matching profile gate to run additional checks.
@@ -130,14 +226,14 @@ For `code-review`, `workflow.yaml` drives these steps:
    against `schemas/findings.schema.json`.
 4. `ocr_review` — optional Alibaba Open Code Review via `--instrument ocr`.
 5. `openqodex_review` — optional OpenQodeX via `--instrument openqodex`.
-6. `merge_findings` — group matching paths, lines and normalized titles in
-   `candidates.json`. Keep all observations, sources, rule IDs and highest severity.
+6. `merge_findings` — group matching paths, lines, normalized titles, entrypoints and
+   conflict presence in `candidates.json`. Keep all observations, sources, rule IDs and highest severity.
 7. `verify_findings` — one fresh adapter invocation checks every grouped claim
    against the pinned tree, including tool findings if semantic review failed.
    Empty input or no adapter skips this step.
 8. `filter_findings` — apply independent decisions. A zero-based `duplicate_of`
    can join differently worded claims only to an earlier root with the same
-   confirmed or refuted outcome. Conflicts retain both and degrade coverage.
+   entrypoint and confirmed or refuted outcome. Conflicts retain both and degrade coverage.
    Final `candidate_indices` link back to the original verification inputs.
 9. `generate_report` — validate against `schemas/review.schema.json` and write
    `review.json` and `report.md`.
@@ -212,9 +308,9 @@ and verdict (`PASS`, `BLOCKED`, `SKIPPED`, `USER_OVERRIDE`). A user override is
 the only non-deterministic escape hatch and is recorded explicitly; never
 presented as `PASS`.
 
-With `--adapter none`, no `--instrument` flag, or no installed tool, the runner
-still produces a deterministic result and records the skipped advisory steps
-as `NOT_RUN`.
+With `--adapter none` and no `--instrument` flags, the runner records advisory
+steps as `NOT_RUN`. A selected tool that is missing records advisory `ERROR`.
+The deterministic result remains available in either case.
 
 ## DSH adapter
 
@@ -322,23 +418,6 @@ Upstream currently targets macOS/Linux rather than native Windows; automated
 tests validate the adapter contract with a fake one-shot CLI, and actual
 availability/authentication is environment-dependent.
 
-## Claude Code skill
-
-`.claude/skills/nomi-code-review/SKILL.md` is a Claude Code skill wrapper for
-this runner. It tells Claude when to invoke `code-review`, how to locate the
-runner and project profile, and how to report evidence. By default the skill
-passes `--adapter claude --instrument ocr --instrument openqodex`, so a normal
-`/nomi-code-review ...` request runs Claude-powered `semantic_review` /
-`verify_findings` plus both independent advisory instruments without the user
-passing flags. The user can explicitly request a deterministic-only run or omit
-individual tools. The skill is still an instruction layer: executable behavior
-and schema validation live in the runner and its Claude Code adapter.
-
-Use it from this repository directly, or copy the
-`.claude/skills/nomi-code-review/` folder into `~/.claude/skills/` to make it
-available to Claude Code in other target repositories. Keep the canonical copy
-in this repository and re-copy after editing it.
-
 ## Evaluation
 
 ```powershell
@@ -348,33 +427,29 @@ in this repository and re-copy after editing it.
 ```
 
 `TP/FP/FN`, precision, recall, and F1 are computed by `nomi_engineering_workflows.eval`.
-`Report refuted findings` are excluded from predictions. The seed has five
+Refuted findings are excluded from predictions. The seed has five
 cases documented in `workflows/code-review/evals/README.md`; it is deliberately
 small and not statistically representative. Cost/tokens are fields of the
 adapter usage record when a real adapter reports them; no invented costs.
 
-## Relation to the AiTrust DSH automation task
 
-The existing AiTrust `verification/` assets remain the L3 project layer. The
-DSH Automation task should become a thin trigger for this runner rather than a
-second copy of the workflow. The runner can execute deterministic gates,
-Claude Code or DSH semantic steps, and OCR/OpenQodeX advisory passes. The
-Claude Code skill enables Claude plus both instruments by default; raw CLI
-calls remain explicit and deterministic-only unless flags are supplied.
-Model-backed runs and external instruments remain environment-dependent.
+## Repository layout and benchmarks
 
-## Non-goals for 0.1.0
+| Path | Contents |
+| --- | --- |
+| [workflows/code-review/](workflows/code-review/) | Workflow YAML, steps, schemas, rules, examples, and evaluation fixtures |
+| [src/nomi_engineering_workflows/](src/nomi_engineering_workflows/) | Python runner, Git snapshot handling, adapters, instruments, and scoring |
+| [adapters/](adapters/) | Integration status and launcher contracts |
+| [projects/](projects/) | Target project profiles and references to project-owned verification |
+| [skills/code-taste/](skills/code-taste/) | Coding and read-only review guidance |
+| [knowledge/](knowledge/) | General engineering references |
+| [benchmarks/](benchmarks/) | Experiment reports, archived results, and replay instructions |
 
-- No generic workflow engine beyond the step types used by `code-review`.
-- No plugin/UI/CI distribution, MCP server, or automatic commits/PRs.
-- No pstack Cursor skills bundled here; the pstack-style orchestration is a
-  methodology reflected in steps and contract, not a dependency.
-- No project-specific business rules copied from AiTrust.
-
-### Phase 8.3
-
-CR 现在保留语义审查提交的证据来源，并支持复核阶段的结构化契约冲突记录。来源包含相对路径、行号和事实说明，非法冲突证据会产生复核警告。回归测试覆盖证据保留和冲突校验。
-
-### Phase 8.4
-
-[自主取证改进报告](PHASE84_REPORT.md)使用全新 Agent 和输入包验证 `sources` 保留、引用校验和契约冲突记录。12/12 自主答卷和 12/12 固定复核完成，9/12 自主答卷包含结构化来源。固定复核结果为 confirmed 12、refuted 10、unverified 14。盲判归因格式不足以支持稳定的冲突识别率，因此没有给出误报率和漏报率的伪精确估计。
+The [Phase 8.4 report](benchmarks/cr82/PHASE84_REPORT.md) covers autonomous
+evidence collection and structured contract conflicts. The
+[Phase 8.5 review benchmark](benchmarks/cr85/README.md) uses historical
+patches and versioned downstream contracts. [Phase 8.6](benchmarks/cr86/README.md)
+replays two known missed findings and one control. The
+[Code Write benchmark](benchmarks/code-write/README.md) archives one Java and
+one C# Codex CLI session, with their original validation limits. It does not
+measure Claude Code performance. See the [changelog](CHANGELOG.md) for releases.
