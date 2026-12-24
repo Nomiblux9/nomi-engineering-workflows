@@ -16,7 +16,8 @@ import yaml
 
 from nomi_engineering_workflows.cli import main
 from nomi_engineering_workflows.adapters import AdapterError, AgentRequest, AgentResponse
-from nomi_engineering_workflows.engine import WorkflowError, load_manifest, merge_verification, run_review, workflow_dir
+from nomi_engineering_workflows.engine import load_manifest, merge_verification, run_review, workflow_dir
+from nomi_engineering_workflows.errors import WorkflowError
 from nomi_engineering_workflows.findings import group_candidates, merge_duplicates, prepare
 from nomi_engineering_workflows.instruments import InstrumentError, InstrumentRequest, InstrumentResponse
 

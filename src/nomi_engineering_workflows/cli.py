@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .adapters import AdapterError, ClaudeAdapter, DshAdapter
-from .engine import PROJECT_ROOT, WorkflowError, load_manifest, load_profile, run_review, workflow_dir
+from .engine import PROJECT_ROOT, load_manifest, load_profile, run_review, workflow_dir
+from .errors import WorkflowError
 from .eval import evaluate_files
 from .instruments import InstrumentError, OcrInstrument, OpenQodexInstrument
 

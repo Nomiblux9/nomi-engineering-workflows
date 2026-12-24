@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from nomi_engineering_workflows.adapters import AdapterError, AgentRequest, DshAdapter
 
@@ -77,6 +79,26 @@ class DshAdapterTests(unittest.TestCase):
         no_final = self._fake("print('not an event')\n")
         with self.assertRaises(AdapterError):
             no_final.invoke(self._request())
+
+    def test_env_command_override_is_parsed_and_used(self) -> None:
+        script = self.root / "fake_dsh_env.py"
+        script.write_text(
+            "import json\n"
+            "print(json.dumps({'type':'final','text':json.dumps({'findings': []})}))\n",
+            encoding="utf-8",
+        )
+        override = json.dumps([sys.executable, str(script)])
+        with mock.patch.dict(os.environ, {"NOMI_WORKFLOWS_DSH_COMMAND": override}):
+            adapter = DshAdapter()
+        self.assertEqual(adapter.invoke(self._request()).data, {"findings": []})
+
+    def test_invalid_env_command_raises_adapter_error(self) -> None:
+        with mock.patch.dict(os.environ, {"NOMI_WORKFLOWS_DSH_COMMAND": "[not json"}):
+            with self.assertRaises(AdapterError):
+                DshAdapter()
+        with mock.patch.dict(os.environ, {"NOMI_WORKFLOWS_DSH_COMMAND": "[]"}):
+            with self.assertRaises(AdapterError):
+                DshAdapter()
 
 
 if __name__ == "__main__":

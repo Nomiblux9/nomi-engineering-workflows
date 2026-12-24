@@ -493,7 +493,7 @@ adapter usage record when a real adapter reports them; no invented costs.
 | [knowledge/](knowledge/) | General engineering references |
 | [benchmarks/](benchmarks/) | Experiment reports, archived results, and replay instructions |
 
-The [Phase 8.4 report](benchmarks/cr82/PHASE84_REPORT.md) covers autonomous
+The [Phase 8.4 report](benchmarks/cr84/PHASE84_REPORT.md) covers autonomous
 evidence collection and structured contract conflicts. The
 [Phase 8.5 review benchmark](benchmarks/cr85/README.md) uses historical
 patches and versioned downstream contracts. [Phase 8.6](benchmarks/cr86/README.md)

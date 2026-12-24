@@ -1,4 +1,4 @@
-# Step 01 — pstack-style orchestration
+# Step 00 — pstack-style orchestration
 
 This is the top methodology layer, not an external tool invocation.
 

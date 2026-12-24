@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
-import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -11,7 +9,7 @@ from typing import Any
 import jsonschema
 
 from ..snapshot import isolated_env
-from .base import AdapterError, AgentRequest, AgentResponse
+from .base import AdapterError, AgentRequest, AgentResponse, adapter_command
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -52,21 +50,7 @@ class DshAdapter:
     name = "dsh"
 
     def __init__(self, command: list[str] | str | None = None) -> None:
-        if command is None:
-            raw = os.environ.get("NOMI_WORKFLOWS_DSH_COMMAND", "dsh").strip()
-            if raw.startswith("["):
-                loaded = json.loads(raw)
-                if not isinstance(loaded, list) or not all(isinstance(x, str) for x in loaded):
-                    raise AdapterError("NOMI_WORKFLOWS_DSH_COMMAND JSON must be a list of strings")
-                self.command = loaded
-            else:
-                self.command = shlex.split(raw, posix=(os.name != "nt"))
-        elif isinstance(command, str):
-            self.command = [command]
-        else:
-            self.command = list(command)
-        if not self.command:
-            raise AdapterError("DSH command is empty")
+        self.command = adapter_command("NOMI_WORKFLOWS_DSH_COMMAND", "dsh", command=command)
 
     def invoke(self, request: AgentRequest) -> AgentResponse:
         prompt = request.prompt
