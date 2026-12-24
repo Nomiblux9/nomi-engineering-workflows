@@ -1,0 +1,2 @@
+ M MoreLinq.Test/BatchTest.cs
+ M MoreLinq/Batch.cs

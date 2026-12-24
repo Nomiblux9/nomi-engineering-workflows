@@ -1,0 +1,21 @@
+{
+  "exit_code": 0,
+  "codex_version": "codex-cli 0.180.0-alpha.5",
+  "args": [
+    "-a",
+    "never",
+    "exec",
+    "--ignore-user-config",
+    "--ephemeral",
+    "--no-subagents",
+    "--web-search",
+    "disabled",
+    "--sandbox",
+    "workspace-write",
+    "--cd",
+    "/redacted/run/java/repo",
+    "--json",
+    "-"
+  ],
+  "final_head": "622b7ded186a31b449d2d47da5b0030f84b1f8c1"
+}
