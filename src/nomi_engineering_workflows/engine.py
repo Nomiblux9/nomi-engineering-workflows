@@ -21,8 +21,9 @@ import yaml
 from . import structure
 from .adapters import AdapterError, AgentAdapter, AgentRequest
 from .findings import group_candidates, merge_duplicates, prepare
+from .errors import WorkflowError
 from .taste import TasteSelection, select_taste
-from .snapshot import WorkflowError, capture, git, isolated_env
+from .snapshot import capture, git, isolated_env
 from .instruments import AdvisoryInstrument, InstrumentError, InstrumentRequest, InstrumentResponse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -277,7 +278,7 @@ def run_project_gate(
     return result, status
 
 
-def _schema_path(workflow: Path, relative: str) -> dict[str, Any]:
+def _load_schema(workflow: Path, relative: str) -> dict[str, Any]:
     return read_json(workflow / relative)
 
 
@@ -447,7 +448,7 @@ def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode
     files, excluded = structure.inventory(snapshot, scope["exclusion_patterns"])
     directory = out / "structure"
     automatic = structure.run_checks(snapshot, scope, profile.get("structure_checks", {}), mode,
-                                     directory / "checks", _schema_path(wf_dir, step["check_schema"]))
+                                     directory / "checks", _load_schema(wf_dir, step["check_schema"]))
     result = {"scope": mode, "exclusion_patterns": scope["exclusion_patterns"], "excluded_paths": excluded,
               "included_file_count": len(files), "rules_tree": scope["tree"], "automatic": automatic,
               "advisory": {"status": "NOT_RUN", "reason": "no agent adapter selected", "findings": []}}
@@ -464,7 +465,7 @@ def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode
     except OSError as exc:
         result["advisory"].update(status="ERROR", reason=str(exc))
         return result
-    schema = _schema_path(wf_dir, step["response_schema"])
+    schema = _load_schema(wf_dir, step["response_schema"])
     prompt = (wf_dir / step["prompt"]).read_text(encoding="utf-8")
     prompt += "\n\n### Pinned structure input\n" + json.dumps({
         "scope": mode, "tree": scope["tree"], "index": str(index_path),
@@ -935,7 +936,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 prompt_path = wf_dir / step["prompt"]
                 if not prompt_path.is_file():
                     raise WorkflowError(f"Prompt file not found: {prompt_path}")
-                schema = _schema_path(wf_dir, step["response_schema"]) if step.get("response_schema") else None
+                schema = _load_schema(wf_dir, step["response_schema"]) if step.get("response_schema") else None
                 prompt = prompt_path.read_text(encoding="utf-8")
                 catalog = _rule_catalog(wf_dir, scope["changed_files"])
                 if catalog:

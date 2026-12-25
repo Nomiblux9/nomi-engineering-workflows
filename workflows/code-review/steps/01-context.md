@@ -1,4 +1,4 @@
-# Step 02 — context and scope
+# Step 01 — context and scope
 
 Collect:
 

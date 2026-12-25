@@ -205,7 +205,7 @@ CLI 的 `eval` 用 `--expected <expected.json>` 和
 召回率和 F1。内置的 [CR 评估样例](workflows/code-review/evals/README.md)
 用于小规模回归。
 
-[Phase 8.4](benchmarks/cr82/PHASE84_REPORT.md) 评估自主取证和结构化契约冲突。
+[Phase 8.4](benchmarks/cr84/README.md) 评估自主取证和结构化契约冲突。
 [Phase 8.5](benchmarks/cr85/README.md) 使用历史补丁和带版本的下游契约进行
 CR 评估。[Phase 8.6](benchmarks/cr86/README.md) 复跑两项已知漏报和一项对照。
 [Code Write 验收](benchmarks/code-write/README.md) 归档了 Java 和 C# 的

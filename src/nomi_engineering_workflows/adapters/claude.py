@@ -7,9 +7,8 @@ from typing import Any
 
 import jsonschema
 
-from ..instruments.base import InstrumentError, command_from_env
 from ..snapshot import isolated_env
-from .base import AdapterError, AgentRequest, AgentResponse
+from .base import AdapterError, AgentRequest, AgentResponse, adapter_command
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -83,10 +82,7 @@ class ClaudeAdapter:
     _ALLOWED_TOOLS = "Read,Grep,Glob,Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git ls-files:*)"
 
     def __init__(self, command: list[str] | str | None = None) -> None:
-        try:
-            self.command = command_from_env("NOMI_WORKFLOWS_CLAUDE_COMMAND", "claude", command=command)
-        except InstrumentError as exc:
-            raise AdapterError(str(exc)) from exc
+        self.command = adapter_command("NOMI_WORKFLOWS_CLAUDE_COMMAND", "claude", command=command)
 
     def invoke(self, request: AgentRequest) -> AgentResponse:
         prompt = request.prompt

@@ -1,4 +1,4 @@
-# Structure and naming review
+# Step 02 — structure and naming review
 
 Review directory ownership, source/test/configuration placement, and file and
 symbol names in the pinned Git snapshot. Start with the supplied file and

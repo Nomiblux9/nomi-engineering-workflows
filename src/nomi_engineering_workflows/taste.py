@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .snapshot import WorkflowError, git
+from .errors import WorkflowError
+from .snapshot import git
 
 
 SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".cpp", ".c", ".h",

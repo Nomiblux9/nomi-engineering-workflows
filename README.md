@@ -374,8 +374,9 @@ one JSON object from the final answer, validates it against the step response
 schema, and records duration (and reported usage when present).
 
 Default `<command>` is `dsh` when on PATH. Override it with `NOMI_WORKFLOWS_DSH_COMMAND`
-as a JSON array or shell-like string. For the packaged Desktop installation the
-launcher is the Desktop executable with `ELECTRON_RUN_AS_NODE=1` and the
+as a JSON array or shell-like string. Unset the variable to use the default.
+An empty or whitespace-only value is a configuration error. For the packaged
+Desktop installation the launcher is the Desktop executable with `ELECTRON_RUN_AS_NODE=1` and the
 `dsh/node_modules/@deepseek-ai/dsh/lib/bin.js` entrypoint; configure that via
 environment variables, not by hardcoding a workstation path in this repository.
 Headless uses API-key/launch-environment credentials and does not use the GUI
@@ -493,7 +494,7 @@ adapter usage record when a real adapter reports them; no invented costs.
 | [knowledge/](knowledge/) | General engineering references |
 | [benchmarks/](benchmarks/) | Experiment reports, archived results, and replay instructions |
 
-The [Phase 8.4 report](benchmarks/cr82/PHASE84_REPORT.md) covers autonomous
+The [Phase 8.4 report](benchmarks/cr84/README.md) covers autonomous
 evidence collection and structured contract conflicts. The
 [Phase 8.5 review benchmark](benchmarks/cr85/README.md) uses historical
 patches and versioned downstream contracts. [Phase 8.6](benchmarks/cr86/README.md)

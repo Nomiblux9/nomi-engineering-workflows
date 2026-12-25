@@ -23,7 +23,7 @@ steps:
   - id: structure_review
     type: structure_review
     title: Check project structure and naming against the pinned snapshots
-    prompt: steps/01-structure.md
+    prompt: steps/02-structure.md
     response_schema: schemas/structure-advice.schema.json
     check_schema: schemas/structure-check.schema.json
 

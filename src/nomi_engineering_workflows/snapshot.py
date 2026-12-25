@@ -6,9 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-
-class WorkflowError(RuntimeError):
-    pass
+from .errors import WorkflowError
 
 
 def isolated_env() -> dict[str, str]:

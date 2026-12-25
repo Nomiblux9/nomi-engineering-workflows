@@ -12,7 +12,8 @@ from pathlib import Path
 
 import jsonschema
 
-from .snapshot import WorkflowError, git, isolated_env
+from .errors import WorkflowError
+from .snapshot import git, isolated_env
 
 SYMBOL = re.compile(
     r"^\s*(?:(?:export|public|private|protected|internal|static|abstract|final|sealed|async|"

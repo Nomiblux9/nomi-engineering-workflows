@@ -5,7 +5,7 @@ import subprocess
 from typing import Any
 
 from ..snapshot import isolated_env
-from .base import InstrumentError, InstrumentRequest, InstrumentResponse, command_from_env
+from .base import InstrumentError, InstrumentRequest, InstrumentResponse, instrument_command
 
 _CATEGORIES = {
     "bug",
@@ -92,7 +92,7 @@ class OcrInstrument:
     name = "ocr"
 
     def __init__(self, command: list[str] | str | None = None) -> None:
-        self.command = command_from_env("NOMI_WORKFLOWS_OCR_COMMAND", "ocr", command=command)
+        self.command = instrument_command("NOMI_WORKFLOWS_OCR_COMMAND", "ocr", command=command)
 
     def review(self, request: InstrumentRequest) -> InstrumentResponse:
         repo = request.repo.resolve()

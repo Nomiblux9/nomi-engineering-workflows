@@ -5,7 +5,6 @@ from .base import (
     InstrumentError,
     InstrumentRequest,
     InstrumentResponse,
-    command_from_env,
 )
 from .ocr import OcrInstrument
 from .openqodex import OpenQodexInstrument
@@ -17,5 +16,4 @@ __all__ = [
     "InstrumentResponse",
     "OcrInstrument",
     "OpenQodexInstrument",
-    "command_from_env",
 ]
