@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   candidate:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.12.10'
       - run: python install.py --build candidate
-      - run: shasum -a 256 candidate/*.pyz
+      - run: sha256sum candidate/*.pyz
       - uses: actions/upload-artifact@v4
         with:
           name: nomi-candidate
