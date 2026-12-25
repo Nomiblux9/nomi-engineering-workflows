@@ -50,7 +50,9 @@ class DshAdapter:
     name = "dsh"
 
     def __init__(self, command: list[str] | str | None = None) -> None:
-        self.command = adapter_command("NOMI_WORKFLOWS_DSH_COMMAND", "dsh", command=command)
+        self.command = adapter_command(
+            "NOMI_WORKFLOWS_DSH_COMMAND", "dsh", command=command, reject_blank_env=True,
+        )
 
     def invoke(self, request: AgentRequest) -> AgentResponse:
         prompt = request.prompt

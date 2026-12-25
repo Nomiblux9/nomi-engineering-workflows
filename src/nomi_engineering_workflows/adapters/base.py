@@ -16,10 +16,11 @@ def adapter_command(
     default: str,
     *,
     command: list[str] | str | None = None,
+    reject_blank_env: bool = False,
 ) -> list[str]:
     """Resolve an adapter command and report invalid overrides as AdapterError."""
     try:
-        return command_from_env(variable, default, command=command)
+        return command_from_env(variable, default, command=command, reject_blank_env=reject_blank_env)
     except CommandError as exc:
         raise AdapterError(str(exc)) from exc
 

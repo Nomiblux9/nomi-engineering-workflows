@@ -16,6 +16,7 @@ def command_from_env(
     default: str,
     *,
     command: list[str] | str | None = None,
+    reject_blank_env: bool = False,
 ) -> list[str]:
     """Resolve a CLI command from an explicit value or an environment variable.
 
@@ -24,8 +25,11 @@ def command_from_env(
     ``ocr.CMD`` work with ``shell=False``.
     """
     if command is None:
-        raw = os.environ.get(variable, "").strip()
+        override = os.environ.get(variable)
+        raw = override.strip() if override is not None else ""
         if not raw:
+            if reject_blank_env and override is not None:
+                raise CommandError(f"{variable} command is empty")
             parts = [default]
         elif raw.startswith("["):
             try:
@@ -36,7 +40,10 @@ def command_from_env(
                 raise CommandError(f"{variable} JSON must be a non-empty list of strings")
             parts = loaded
         else:
-            parts = shlex.split(raw, posix=(os.name != "nt"))
+            try:
+                parts = shlex.split(raw, posix=(os.name != "nt"))
+            except ValueError as exc:
+                raise CommandError(f"{variable} command line is invalid: {exc}") from exc
     elif isinstance(command, str):
         parts = [command]
     else:

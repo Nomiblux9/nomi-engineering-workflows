@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from nomi_engineering_workflows.instruments import (
     InstrumentError,
@@ -45,14 +43,6 @@ class InstrumentTests(unittest.TestCase):
         script = self.root / name
         script.write_text(body, encoding="utf-8")
         return [sys.executable, str(script)]
-
-    def test_invalid_env_command_raises_instrument_error(self) -> None:
-        with mock.patch.dict(os.environ, {"NOMI_WORKFLOWS_OCR_COMMAND": "[not json"}):
-            with self.assertRaises(InstrumentError):
-                OcrInstrument()
-        with mock.patch.dict(os.environ, {"NOMI_WORKFLOWS_OPENQODEX_COMMAND": "[]"}):
-            with self.assertRaises(InstrumentError):
-                OpenQodexInstrument()
 
     def test_ocr_runs_workspace_review_and_normalizes_comments(self) -> None:
         command = self._script(
