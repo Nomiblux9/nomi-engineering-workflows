@@ -1,21 +1,18 @@
-# Codex adapter contract (planned)
+# Codex adapter
 
-Status: **interface only, not executed or verified in 0.1.0**.
+Use the installed `$nomi-code-review` skill or pass `--adapter codex` to the
+Runner. The adapter starts separate ephemeral `codex exec` turns in read-only
+mode. Each turn starts outside the target checkout and can query a dedicated
+evidence server for the pinned Git diff, source, baseline history, and gate
+logs. The Runner executes the configured gates. The adapter disables shell,
+app, memory, web, and subagent access and avoids loading user MCP servers.
 
-The intended non-interactive entry is the OpenAI Codex CLI's `codex exec` (or
-current equivalent) invoked for one semantic step. Before implementation:
+It uses the Codex CLI's existing login. It reads the configured top-level
+model and reasoning effort from the user's Codex configuration so the turns
+do not need a separate API key. It validates the final JSON against the step
+schema and records the CLI version, model when reported, and available usage.
+A failed turn leaves its review coverage incomplete and preserves the
+deterministic verdict.
 
-1. Verify exact command-line flags against the installed version's help.
-2. Pass the rendered step prompt through stdin or an argument without shell
-   interpolation.
-3. Capture structured final output; Codex may emit progress around it, so use a
-   documented machine-readable mode where available and extract the final JSON.
-4. Validate against `AgentRequest.schema`; return `AgentResponse(data, raw_text,
-   usage)` where usage is whatever the CLI actually reports (cost is optional).
-5. Run the adapter's contract tests with a fake CLI and one real smoke run.
-6. Never commit credentials or alter the workflow/runner contract to fit a
-   particular agent.
-
-Expected user invocation once implemented: `nomi-engineering-workflows run code-review ...
---adapter codex`, with a command override environment variable following the
-same pattern as DSH.
+The default launcher is `codex` on PATH. Advanced deployments can set
+`NOMI_WORKFLOWS_CODEX_COMMAND` as a JSON argv list or shell-like command.

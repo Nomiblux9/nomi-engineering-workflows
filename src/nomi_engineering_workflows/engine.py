@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -665,11 +666,15 @@ def _render_markdown(review: dict[str, Any]) -> str:
     lines.append("## 1. pstack-style orchestration, scope, and Spec status")
     lines.append("")
     lines.append(f"- Workflow: `{review['workflow']}` v{review['workflow_version']}")
+    if "runner_version" in review:
+        lines.append(f"- Nomi Runner: `{review['runner_version']}`")
     lines.append(f"- Strategy: {review['orchestration']['strategy']}")
     lines.append(f"- Rationale: {review['orchestration']['rationale']}")
     lines.append(f"- Repository: `{scope['repository']}` at `{scope['head']}`")
     if "tree" in scope:
         lines.append(f"- Snapshot: `{scope['mode']}` base `{scope['base'] or 'empty'}` tree `{scope['tree']}`")
+    if scope.get("staged_only_notice"):
+        lines.append(f"- **{scope['staged_only_notice']}**")
     lines.append(f"- Spec context: `{scope['context_status']}`")
     lines.append(f"- Docs-only change: `{scope['docs_only']}`")
     lines.append("- Changed files in scope:")
@@ -715,6 +720,8 @@ def _render_markdown(review: dict[str, Any]) -> str:
     lines.append("")
     lines.append(f"- Adapter: `{advisory['adapter']}`")
     lines.append(f"- Advisory status: **{advisory['status']}**")
+    if advisory.get("coverage"):
+        lines.append(f"- Codex coverage: **{advisory['coverage']}**")
     taste = advisory.get("taste", {})
     if taste:
         lines.append(f"- Code Taste: {taste['status']} {taste.get('version', '')} " + ", ".join(taste.get("ids", [])))
@@ -729,6 +736,11 @@ def _render_markdown(review: dict[str, Any]) -> str:
                      f"{len(advisory['findings'])} final findings")
     for name, record in advisory.get("steps", {}).items():
         lines.append(f"- {name}: {record['status']}")
+        usage = record.get("usage") or {}
+        if usage.get("cli_version"):
+            lines.append(f"  - CLI: {_md_cell(usage['cli_version'])}")
+        if usage.get("model"):
+            lines.append(f"  - Model: {_md_cell(usage['model'])}")
         for warning in record.get("warnings", []):
             lines.append(f"  - {_md_cell(warning)}")
         if record.get("error") or record.get("reason"):
@@ -1113,6 +1125,17 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     }
     if structure_result is not None:
         review["structure"] = structure_result
+    if scope.get("staged_only_notice"):
+        review["scope"]["staged_only_notice"] = scope["staged_only_notice"]
+    if adapter_name == "codex":
+        with (PROJECT_ROOT / "pyproject.toml").open("rb") as handle:
+            review["runner_version"] = tomllib.load(handle)["project"]["version"]
+        records = list(advisory_steps.values())
+        if structure_result is not None:
+            records.append(structure_result["advisory"])
+        review["advisory"]["coverage"] = (
+            "INCOMPLETE" if any(record["status"] in ("ERROR", "PARTIAL") for record in records) else "COMPLETE"
+        )
     if user_override_reason:
         review["user_override"] = {"reason": user_override_reason, "recorded_at": utc_now()}
         review["verdict"] = "USER_OVERRIDE"

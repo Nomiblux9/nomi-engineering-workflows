@@ -11,13 +11,13 @@ invoke(AgentRequest) -> AgentResponse
 `run_dir`, and timeout. The adapter must return a JSON object validated against
 the schema. The runner records duration and any reported usage.
 
-## Support status in 0.1.0
+## Support status
 
 | Adapter | Status | Mechanism |
 | --- | --- | --- |
 | DSH | **Implemented; contract-tested with fake one-shot CLI** | `dsh --profile headless --json -`, final NDJSON event, JSON extraction + schema validation |
 | Claude Code | **Implemented; contract-tested with fake one-shot CLI, plus live smoke** | `claude -p --output-format json`, stdin prompt, JSON result envelope, schema validation, read-only tool allow-list |
-| Codex | Interface documented only; not executed/verified here | expected non-interactive `codex exec` adapter |
+| Codex | Implemented | Independent `codex exec` turns, JSONL events and read-only evidence tools |
 | Copilot | Interface documented only; not executed/verified here | expected CLI/agent mode must be verified before claiming support |
 
 Other agents can use the deterministic runner without an adapter (`--adapter
