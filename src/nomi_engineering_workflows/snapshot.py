@@ -48,6 +48,7 @@ def capture(repo: Path, target: Path, mode: str, base: str | None, head: str | N
     private = target / ".git"
     objects = git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
     (private / "objects/info/alternates").write_bytes(objects)
+    unstaged_present = False
     if mode == "range":
         baseline = _commit(root, base)
         revision = _commit(root, head or "HEAD")
@@ -78,6 +79,9 @@ def capture(repo: Path, target: Path, mode: str, base: str | None, head: str | N
             mode = "staged" if staged != previous else "working-tree"
         if mode == "working-tree":
             git(root, *options, "add", "-A", "--", ".", env=env)
+        if mode == "staged":
+            unstaged_present = bool(git(root, "diff", "--no-ext-diff", "--name-only", "-z", env=env)
+                                    or git(root, "ls-files", "--others", "--exclude-standard", "-z", env=env))
         tree = git(root, *options, "write-tree", env=env).decode().strip()
         git(target, "read-tree", tree)
         index.unlink(missing_ok=True)
@@ -105,5 +109,8 @@ def capture(repo: Path, target: Path, mode: str, base: str | None, head: str | N
                 raise WorkflowError(f"Invalid symlink: {path.relative_to(target)}") from exc
             if not resolved.is_relative_to(target):
                 raise WorkflowError(f"Symlink escapes review snapshot: {path.relative_to(target)}")
-    return {"repository": str(root), "mode": mode, "head": revision or "UNBORN",
+    result = {"repository": str(root), "mode": mode, "head": revision or "UNBORN",
             "base": baseline, "tree": tree, "regular_files_only": regular, "changed_files": files}
+    if files and unstaged_present:
+        result["staged_only_notice"] = "Staged changes only. The checkout also contains unstaged or untracked changes."
+    return result

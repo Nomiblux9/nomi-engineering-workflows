@@ -2,12 +2,59 @@
 
 **简体中文** · [English](README.md)
 
-Nomi Engineering Workflows 为本地 Git 变更提供证据优先的代码审查。Python Runner 固定审查输入，运行目标项目的必选检查，并汇总可选的审查意见。0.1.0 提供 `code-review` 工作流，以及用于编码、重构和设计审查的独立 Code Taste 技能。
+Nomi Engineering Workflows 为本地 Git 变更提供证据优先的代码审查。Python Runner 固定审查输入，运行目标项目的必选检查，并汇总可选的审查意见。0.2.0 提供 `code-review` 工作流，以及用于编码、重构和设计审查的独立 Code Taste 技能。
 
 | 在 Claude Code 里的任务 | 入口 | 产物 |
 | --- | --- | --- |
 | 代码审查（CR） | `/nomi-code-review` | 固定 Git 快照的只读审查报告，包含门禁结论和带证据的发现 |
 | 写代码、修缺陷或重构 | `/code-taste`，或在项目的 `CLAUDE.md` 中接入 | 在目标项目中实现并验证变更 |
+
+## 在 Codex 中使用 Nomi
+
+在 macOS、Linux 或 Windows PowerShell 用同一个 Python 安装器。安装器检查 Git、
+Python 3.11+ 和 Codex CLI，再将 Runner、规则和 `$nomi-code-review` 技能安装到用户目录。
+
+```sh
+# 从已有 Nomi 克隆安装
+python3 install.py
+
+# 从指定版本的候选包或发行包安装，无需克隆
+python3 nomi-install-0.2.0.pyz
+```
+
+PowerShell 用 `py -3` 替代 `python3`。已发布版本可从
+[GitHub Releases](https://github.com/Nomiblux9/nomi-engineering-workflows/releases)
+下载。macOS 或 Linux 可以把指定版本的发行包链接传给这条命令，一次完成下载和安装：
+
+```sh
+python3 -c 'import pathlib, subprocess, sys, tempfile, urllib.request; d=tempfile.TemporaryDirectory(); p=pathlib.Path(d.name)/"nomi-install.pyz"; urllib.request.urlretrieve(sys.argv[1], p); subprocess.check_call([sys.executable, str(p)])' "<release-asset-url>"
+```
+
+Windows PowerShell 使用：
+
+```powershell
+$nomiPackage = Join-Path ([IO.Path]::GetTempPath()) ("nomi-" + [guid]::NewGuid() + ".pyz"); Invoke-WebRequest "<release-asset-url>" -OutFile $nomiPackage -ErrorAction Stop; py -3 $nomiPackage
+```
+
+开发者可运行 `python3 install.py --build /path/to/output` 构建候选包。
+升级时重新运行安装器。安装版本独立于开发克隆。
+
+在目标仓库启动新的 Codex 会话，显式调用：
+
+```text
+$nomi-code-review 审查暂存区。
+```
+
+默认从目标 Git 根目录读取 `.nomi/code-review.yaml`。也可指定其他 Profile 或
+`--out` 目录。没有 Profile 时，Codex 根据项目已有检查提出草案，等你确认后再跑。
+完整流程包括结构审查、适用门禁、Codex 语义审查和有候选时的独立复核。
+OCR 和 OpenQodeX 按需启用。报告默认保存在 Nomi 用户数据目录，摘要区分门禁裁决
+与不完整的 Codex 覆盖。 [Codex 适配器说明](adapters/codex/README.md)
+
+在 macOS 上，外层 Codex 的命令沙箱可能阻止 Runner 启动内层 Codex。如果报告
+出现 app-server 初始化的 `Operation not permitted` 错误，可以通过 Codex 的
+宿主审批运行已安装的 Runner 命令，或从终端直接运行同一命令。Runner 启动的各个
+审查会话仍使用只读访问。
 
 ## 安装 Runner
 
@@ -184,8 +231,7 @@ Agent 审查默认使用 Code Taste 的 `auto` 模式，先读相关原则的精
 `--no-taste`。这些选项不改变 Agent 调用次数。
 [Code Taste 在 CR 中的选页规则](README.md#code-taste-in-review)
 
-Runner 已实现 Claude Code 和 DSH 适配器。Codex 和 Copilot 的 Runner
-适配器目前有接口说明。OCR 和 OpenQodeX 是可选的审查工具，可通过 CLI 单独开启。
+Runner 已实现 Codex、Claude Code 和 DSH 适配器。Copilot 适配器目前有接口说明。OCR 和 OpenQodeX 是可选的审查工具，可通过 CLI 单独开启。
 [适配器状态](adapters/README.md) · [Claude Code 适配器](adapters/claude-code/README.md) · [第三方工具配置](README.md#optional-advisory-instruments)
 
 ## 仓库结构与评估

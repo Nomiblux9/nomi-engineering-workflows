@@ -5,13 +5,68 @@
 Nomi Engineering Workflows runs evidence-first code review against local Git
 changes. The Python runner pins the review inputs, runs the target project's
 required checks, and combines their results with optional advisory findings.
-Version 0.1.0 ships the `code-review` workflow and the standalone Code Taste
+Version 0.2.0 ships the `code-review` workflow and the standalone Code Taste
 skill for coding, refactoring, and design review.
 
 | Task in Claude Code | Entry point | Result |
 | --- | --- | --- |
 | Review code (CR) | `/nomi-code-review` | Read-only review of a pinned Git snapshot, with a gate verdict and evidence-backed findings |
 | Write, fix, or refactor code | `/code-taste`, or project instructions in `CLAUDE.md` | Implementation and verification in the target project |
+
+## Use Nomi from Codex
+
+Run the same Python installer on macOS, Linux, or Windows PowerShell. It checks
+Git, Python 3.11+, and Codex CLI, then installs the Runner and the
+`$nomi-code-review` skill in your user directories.
+
+```sh
+# From an existing Nomi checkout
+python3 install.py
+
+# From a versioned candidate or release archive, without cloning Nomi
+python3 nomi-install-0.2.0.pyz
+```
+
+In PowerShell, use `py -3` in place of `python3`. For a published version,
+download its `nomi-install-<version>.pyz` from the project's
+[GitHub Releases](https://github.com/Nomiblux9/nomi-engineering-workflows/releases).
+On macOS or Linux you can also download and install a published version in
+one command by passing its release asset URL to this launcher:
+
+```sh
+python3 -c 'import pathlib, subprocess, sys, tempfile, urllib.request; d=tempfile.TemporaryDirectory(); p=pathlib.Path(d.name)/"nomi-install.pyz"; urllib.request.urlretrieve(sys.argv[1], p); subprocess.check_call([sys.executable, str(p)])' "<release-asset-url>"
+```
+
+In Windows PowerShell:
+
+```powershell
+$nomiPackage = Join-Path ([IO.Path]::GetTempPath()) ("nomi-" + [guid]::NewGuid() + ".pyz"); Invoke-WebRequest "<release-asset-url>" -OutFile $nomiPackage -ErrorAction Stop; py -3 $nomiPackage
+```
+
+To build a candidate installer from a checkout, run
+`python3 install.py --build /path/to/output`. The install contains a copy of the
+Runner and rules. Use the installer again to upgrade.
+
+In a new Codex session in the target repository, start the review explicitly:
+
+```text
+$nomi-code-review Review the staged changes.
+```
+
+Nomi reads `.nomi/code-review.yaml` from the target Git root. You can specify
+another profile or output directory. If the profile is missing, Codex proposes
+one based on existing project checks and waits for approval. The default
+workflow runs structure review, applicable project gates, Codex semantic review
+and independent verification when there are candidates. OCR and OpenQodeX are
+optional. Reports go under the Nomi user data directory unless you pass
+`--out`. The summary distinguishes the gate verdict from incomplete Codex
+coverage. [Codex adapter details](adapters/codex/README.md)
+
+On macOS, an outer Codex shell sandbox can prevent the installed Runner from
+starting nested Codex processes. If the report shows an app-server
+`Operation not permitted` startup error, use Codex's host approval flow for
+the installed Runner command or launch the same command from the terminal.
+The Runner still starts the individual review sessions with read-only access.
 
 ## Install the runner
 
@@ -405,8 +460,7 @@ list or shell-like string. Claude uses its own CLI login/model configuration.
 A missing login, non-zero exit, `is_error` envelope, or schema violation is
 recorded as advisory `ERROR` and never changes deterministic evidence.
 
-OpenAI Codex and Copilot adapters are interface documentation only until their
-non-interactive invocation is verified. See `adapters/README.md`.
+The Codex adapter supports `--adapter codex`. The Copilot adapter is documented as an interface. See `adapters/README.md`.
 
 ## Optional advisory instruments
 
