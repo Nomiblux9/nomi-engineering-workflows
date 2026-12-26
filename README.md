@@ -5,7 +5,7 @@
 Nomi Engineering Workflows runs evidence-first code review against local Git
 changes. The Python runner pins the review inputs, runs the target project's
 required checks, and combines their results with optional advisory findings.
-Version 0.2.0 ships the `code-review` workflow and the standalone Code Taste
+Version 0.2.1 ships the `code-review` workflow and the standalone Code Taste
 skill for coding, refactoring, and design review.
 
 | Task in Claude Code | Entry point | Result |
@@ -24,7 +24,7 @@ Git, Python 3.11+, and Codex CLI, then installs the Runner and the
 python3 install.py
 
 # From a versioned candidate or release archive, without cloning Nomi
-python3 nomi-install-0.2.0.pyz
+python3 nomi-install-0.2.1.pyz
 ```
 
 In PowerShell, use `py -3` in place of `python3`. For a published version,

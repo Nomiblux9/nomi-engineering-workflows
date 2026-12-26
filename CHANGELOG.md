@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Preserve the active Runner if cleanup fails after publishing the Codex skill.
+- Mark Codex coverage incomplete when a structure opinion lacks a unique valid verification decision.
+- Paginate long source and diff lines without dropping their continuations.
+- Use the project version consistently in the Python package and review reports.
+
 ## Unreleased
 
 - Code-review 1.2 defaults to compact Code Taste and selectively expands pages during independent verification. Use `--taste-mode lite` or `--taste-mode full` to fix the depth.
