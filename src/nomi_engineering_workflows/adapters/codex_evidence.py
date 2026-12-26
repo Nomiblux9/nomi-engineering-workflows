@@ -10,6 +10,7 @@ from ..errors import WorkflowError
 from ..snapshot import git
 
 LIMIT = 120
+LINE_LIMIT = 1000
 TOOLS = {
     "files": ("List pinned paths, optionally under a directory prefix.", {"prefix": "string", "start": "integer"}),
     "read_file": ("Read pinned source lines with line numbers.", {"path": "string", "start": "integer"}),
@@ -39,28 +40,44 @@ def safe_read(root: Path, path: str) -> bytes:
     return file.read_bytes()
 
 
-def page(raw: bytes, start: int) -> str:
+def page(raw: bytes, start: int, column: int = 1) -> str:
     if type(start) is not int or start < 1:
         raise ValueError("start must be a positive line number")
+    if type(column) is not int or column < 1:
+        raise ValueError("column must be a positive character position")
     lines = raw.decode("utf-8-sig", errors="replace").splitlines()
+    if column > 1 and (start > len(lines) or column > len(lines[start - 1])):
+        raise ValueError("column is outside the requested line")
     end = min(start - 1 + LIMIT, len(lines))
-    body = "\n".join(f"{i + 1}: {lines[i][:1000]}" for i in range(start - 1, end))
-    return body + (f"\nNext page: start={end + 1}" if end < len(lines) else "")
+    body = []
+    for i in range(start - 1, end):
+        text = lines[i][column - 1:column - 1 + LINE_LIMIT]
+        location = f"{i + 1}" if column == 1 else f"{i + 1} (column {column})"
+        body.append(f"{location}: {text}")
+        if column - 1 + LINE_LIMIT < len(lines[i]):
+            body.append(f"Next page: start={i + 1}, column={column + LINE_LIMIT}")
+            return "\n".join(body)
+        column = 1
+    if end < len(lines):
+        body.append(f"Next page: start={end + 1}")
+    return "\n".join(body)
 
 
 def read_evidence(root: Path, out: Path, name: str, args: dict) -> str:
     path = args.get("path", "")
     start = args.get("start", 1)
+    column = args.get("column", 1)
     if name == "read_artifact":
         if not ARTIFACT.fullmatch(path):
             raise ValueError("Only the review index and project gate logs are available")
-        return page(safe_read(out, path), start)
+        return page(safe_read(out, path), start, column)
     if name == "files":
         prefix = args.get("prefix", "").rstrip("/")
         if prefix:
             relative_path(prefix)
         paths = git(root, "ls-files", "-z").split(b"\0")
-        return page(b"\n".join(p for p in paths if p and (not prefix or p.decode(errors="replace").startswith(prefix + "/"))), start)
+        raw = b"\n".join(p for p in paths if p and (not prefix or p.decode(errors="replace").startswith(prefix + "/")))
+        return page(raw, start, column)
     if path:
         relative_path(path)
     selector = ["--", ":(literal)" + path] if path else []
@@ -81,7 +98,7 @@ def read_evidence(root: Path, out: Path, name: str, args: dict) -> str:
         raw = git(root, "cat-file", "blob", revision + ":" + relative_path(path))
     else:
         raise ValueError("Unknown evidence tool")
-    return page(raw, start)
+    return page(raw, start, column)
 
 
 def dispatch(root: Path, out: Path, message: dict) -> dict | None:
@@ -95,7 +112,11 @@ def dispatch(root: Path, out: Path, message: dict) -> dict | None:
     elif method == "tools/list":
         result = {"tools": [
             {"name": name, "description": description, "inputSchema": {
-                "type": "object", "properties": {key: {"type": kind} for key, kind in properties.items()},
+                "type": "object", "properties": {
+                    **{key: {"type": kind} for key, kind in properties.items()},
+                    "column": {"type": "integer", "minimum": 1,
+                               "description": "One-based character position from the Next page cursor."},
+                },
                 "required": REQUIRED.get(name, []), "additionalProperties": False,
             }}
             for name, (description, properties) in TOOLS.items()

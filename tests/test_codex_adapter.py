@@ -58,3 +58,30 @@ class CodexAdapterTests(unittest.TestCase):
             for path in ("private.txt", "../deterministic.stdout.log", ".git/config"):
                 self.assertTrue(call("read_artifact", path)["isError"])
             self.assertTrue(call("exec", "sample.py")["isError"])
+
+    def test_evidence_cursor_recovers_long_source_and_diff_lines(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp).resolve()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            long_line = "a" * 1000 + "界" * 1000 + "tail"
+            (repo / "sample.py").write_text(long_line + "\nnext\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "sample.py"], check=True)
+
+            def call(name, cursor):
+                result = dispatch(repo, repo, {"id": 1, "method": "tools/call", "params": {
+                    "name": name, "arguments": {"path": "sample.py", **cursor},
+                }})["result"]
+                self.assertFalse(result.get("isError"), result)
+                return result["content"][0]["text"]
+
+            for name, start, expected in (("read_file", 1, long_line), ("diff", 7, "+" + long_line)):
+                with self.subTest(tool=name):
+                    first = call(name, {"start": start})
+                    self.assertEqual(first, f"{start}: {expected[:1000]}\nNext page: start={start}, column=1001")
+                    second = call(name, {"start": start, "column": 1001})
+                    self.assertEqual(second,
+                                     f"{start} (column 1001): {expected[1000:2000]}\n"
+                                     f"Next page: start={start}, column=2001")
+                    last = call(name, {"start": start, "column": 2001})
+                    following = "next" if name == "read_file" else "+next"
+                    self.assertEqual(last, f"{start} (column 2001): {expected[2000:]}\n{start + 1}: {following}")

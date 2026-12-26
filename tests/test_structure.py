@@ -2,9 +2,11 @@ import json
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
+from nomi_engineering_workflows import __version__
 from nomi_engineering_workflows.adapters import AgentResponse
 from nomi_engineering_workflows.engine import run_review
 
@@ -150,7 +152,8 @@ print(json.dumps({'violations': violations}))
         calls = []
 
         class Agent:
-            name = "fixture"
+            name = "codex"
+            facts = [{"index": 0, "status": "unsupported", "rationale": "Only one role is documented"}]
 
             def invoke(self, request):
                 calls.append(request.step_id)
@@ -170,9 +173,7 @@ print(json.dumps({'violations': violations}))
                 elif request.step_id == "semantic_review":
                     data = {"findings": []}
                 else:
-                    data = {"verifications": [], "structure_facts": [
-                        {"index": 0, "status": "unsupported", "rationale": "Only one role is documented"},
-                    ]}
+                    data = {"verifications": [], "structure_facts": self.facts}
                 return AgentResponse(data=data, raw_text=json.dumps(data))
 
         review, _, _ = self.review("agent", adapter=Agent())
@@ -181,6 +182,24 @@ print(json.dumps({'violations': violations}))
         self.assertEqual(review["structure"]["advisory"]["findings"][0]["facts"]["status"], "unsupported")
         self.assertEqual(review["advisory"]["findings"], [])
         self.assertEqual(review["verdict"], "PASS")
+        self.assertEqual(review["advisory"]["coverage"], "COMPLETE")
+        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        self.assertEqual(review["runner_version"], __version__)
+        self.assertEqual(__version__, tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"])
+
+        valid = Agent.facts[0]
+        for label, decisions in (("missing", []), ("duplicate", [valid, valid]),
+                                 ("invalid", [dict(valid, index=True)]), ("out-of-range", [dict(valid, index=2)])):
+            with self.subTest(label=label):
+                agent = Agent()
+                agent.facts = decisions
+                incomplete, _, _ = self.review(label, adapter=agent)
+                verifier = incomplete["advisory"]["steps"]["verify_findings"]
+                self.assertEqual(verifier["status"], "PARTIAL")
+                self.assertIn("No unique valid structure verification for index 0", verifier["warnings"])
+                self.assertEqual(incomplete["advisory"]["coverage"], "INCOMPLETE")
+                self.assertEqual(incomplete["structure"]["advisory"]["findings"][0]["facts"]["status"], "NOT_RUN")
+                self.assertEqual(incomplete["verdict"], "PASS")
 
     @staticmethod
     def violations(review):
