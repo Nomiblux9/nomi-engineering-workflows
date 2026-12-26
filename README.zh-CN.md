@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.md)
 
-Nomi Engineering Workflows 为本地 Git 变更提供证据优先的代码审查。Python Runner 固定审查输入，运行目标项目的必选检查，并汇总可选的审查意见。0.2.0 提供 `code-review` 工作流，以及用于编码、重构和设计审查的独立 Code Taste 技能。
+Nomi Engineering Workflows 为本地 Git 变更提供证据优先的代码审查。Python Runner 固定审查输入，运行目标项目的必选检查，并汇总可选的审查意见。0.2.1 提供 `code-review` 工作流，以及用于编码、重构和设计审查的独立 Code Taste 技能。
 
 | 在 Claude Code 里的任务 | 入口 | 产物 |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Python 3.11+ 和 Codex CLI，再将 Runner、规则和 `$nomi-code-review` 技�
 python3 install.py
 
 # 从指定版本的候选包或发行包安装，无需克隆
-python3 nomi-install-0.2.0.pyz
+python3 nomi-install-0.2.1.pyz
 ```
 
 PowerShell 用 `py -3` 替代 `python3`。已发布版本可从
