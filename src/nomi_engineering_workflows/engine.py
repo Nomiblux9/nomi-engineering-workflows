@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import tempfile
 import time
-import tomllib
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -19,7 +18,7 @@ from typing import Any, Mapping
 import jsonschema
 import yaml
 
-from . import structure
+from . import __version__, structure
 from .adapters import AdapterError, AgentAdapter, AgentRequest
 from .findings import group_candidates, merge_duplicates, prepare
 from .errors import WorkflowError
@@ -520,18 +519,27 @@ STRUCTURE_FACTS_SCHEMA = {
 }
 
 
-def _structure_facts(findings, checks):
-    if not findings or not isinstance(checks, list):
-        return
+def _structure_facts(findings, checks) -> list[str]:
+    if not findings:
+        return []
     validator = jsonschema.Draft202012Validator(STRUCTURE_FACTS_SCHEMA["items"])
     checked = {}
-    for item in checks:
+    warnings = []
+    for item in checks if isinstance(checks, list) else []:
         if validator.is_valid(item) and item["index"] < len(findings):
             index = item["index"]
+            if index in checked:
+                warnings.append(f"Duplicate structure verification for index {index}")
             checked[index] = None if index in checked else item
-    for index, item in checked.items():
-        if item is not None:
-            findings[index]["facts"] = {key: item[key] for key in ("status", "rationale")}
+        else:
+            warnings.append("Invalid structure verification decision")
+    for index, finding in enumerate(findings):
+        item = checked.get(index)
+        if item is None:
+            warnings.append(f"No unique valid structure verification for index {index}")
+        else:
+            finding["facts"] = {key: item[key] for key in ("status", "rationale")}
+    return warnings
 
 
 def merge_verification(
@@ -1009,7 +1017,6 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                         claims.extend(data["findings"])
                     elif step["id"] == "verify_findings":
                         verification = data
-                        _structure_facts(structure_findings, data.get("structure_facts"))
             elif step["type"] == "review_instrument":
                 name = str(step["instrument"])
                 instrument = instrument_map.get(name)
@@ -1048,7 +1055,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 else:
                     raise WorkflowError(f"Unsupported script step {step.get('run')!r}")
 
-        warnings = []
+        warnings = _structure_facts(structure_findings, verification.get("structure_facts")) if verification is not None else []
         checked = merge_verification({"findings": grouped}, verification, warnings=warnings if adapter else None,
                                     repo=repo_root, scope=scope)
         merged_findings = merge_duplicates(checked, warnings)
@@ -1128,8 +1135,7 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     if scope.get("staged_only_notice"):
         review["scope"]["staged_only_notice"] = scope["staged_only_notice"]
     if adapter_name == "codex":
-        with (PROJECT_ROOT / "pyproject.toml").open("rb") as handle:
-            review["runner_version"] = tomllib.load(handle)["project"]["version"]
+        review["runner_version"] = __version__
         records = list(advisory_steps.values())
         if structure_result is not None:
             records.append(structure_result["advisory"])

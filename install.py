@@ -147,10 +147,12 @@ def install(home: Path, skills: Path) -> Path:
         if template.count("__NOMI_RUNNER_ARGV__") != 1:
             raise ValueError("Invalid skill template")
         body = template.replace("__NOMI_RUNNER_ARGV__", json.dumps(command, indent=2, ensure_ascii=False))
-        activate_skill(directory, previous, body.encode("utf-8"))
     except (Exception, KeyboardInterrupt):
         shutil.rmtree(generation, ignore_errors=True)
         raise
+    # Activation may publish the skill before its cleanup fails. The verified
+    # generation must survive once activation starts.
+    activate_skill(directory, previous, body.encode("utf-8"))
     return directory / "SKILL.md"
 
 

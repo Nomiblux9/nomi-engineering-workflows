@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,3 +55,36 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer.shutil, "which", return_value=None):
             with self.assertRaisesRegex(ValueError, "Missing dependency on PATH: git"):
                 installer.dependencies()
+
+    def test_cleanup_failure_after_activation_preserves_published_runner(self):
+        def materialize(source):
+            template = source / installer.SKILL
+            template.parent.mkdir(parents=True)
+            template.write_text("__NOMI_RUNNER_ARGV__", encoding="utf-8")
+
+        def create_venv(directory):
+            python = directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            python.parent.mkdir(parents=True)
+            python.touch()
+
+        original_rmdir = Path.rmdir
+
+        def rmdir(path):
+            if path.name == ".nomi-code-review-install-lock":
+                raise OSError("failed to clean up activation lock")
+            return original_rmdir(path)
+
+        home = self.root / "data"
+        with (patch.object(installer, "dependencies"),
+              patch.object(installer, "materialize", side_effect=materialize),
+              patch.object(installer.venv.EnvBuilder, "create", side_effect=create_venv),
+              patch.object(installer.subprocess, "run"),
+              patch.object(installer.subprocess, "check_output", return_value="code-review 1.3.0"),
+              patch.object(Path, "rmdir", rmdir)):
+            with self.assertRaisesRegex(OSError, "activation lock"):
+                installer.install(home, self.skills)
+
+        content = installer.existing_skill(self.skill)
+        runner = Path(json.loads(content.partition(installer.MANAGED)[0])[0])
+        self.assertTrue(runner.is_file())
+        self.assertTrue(runner.is_relative_to(home / "installs"))
