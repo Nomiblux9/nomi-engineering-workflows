@@ -43,3 +43,5 @@ qa/README.md 另有签字断言持续生效的说明。历史断言在 HEAD 和�
 ## 重跑
 
 [无占位结果的重跑报告](REDO_REPORT.md)只统计独立 Agent 实际答卷，缺失题目从分母排除。
+
+[自动取证辅助盲评](PREFLIGHT_BLIND_REPORT.md)覆盖六种冻结部署，另附两轨原始答卷、独立冲突盲判和 Runner 校验结果。

@@ -8,6 +8,8 @@
 
 本仓库的 [AGENTS.md](../../AGENTS.md) 将 Code Taste 接入普通编码任务。支持仓库级指令的 Agent 会在第一次编辑前按任务范围检查调用方、测试与历史契约，发现冲突先说明，再按适用规则或用户决定推进。接入其他仓库时，在目标仓库的 `AGENTS.md` 增加同样的编码入口，并改成当地的 Skill 路径。[编码前契约规范与验收场景](references/code-write-contracts.md)
 
+可选的[编辑前契约检查](references/runtime-preflight.md)提供本地证据采集和 Claude Code 编辑工具 hook。它使用 Python 3.11 与 Git，无需启动 CR Runner。
+
 - **编码**　`使用 $code-taste 给现有导出器增加 CSV，保留原格式并验证输出。`
 - **重构**　`使用 $code-taste 简化任务取消逻辑，保留超时和资源释放行为。`
 - **只读 CR**　`使用 $code-taste 只读审查这个 diff，沿用传入的 findings schema，只返回有具体后果的候选。`
