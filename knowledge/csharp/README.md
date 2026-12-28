@@ -1,5 +1,8 @@
 # C# / .NET verification notes (L2)
 
+The [C# engineering rule index](dotnet-analyzer-rules.md) organizes coding and
+design guidance by topic and links to sources and verification methods.
+
 Starting references for C#-specific verification. These are candidates to
 evaluate per project, not globally enabled rules.
 

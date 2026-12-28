@@ -47,7 +47,7 @@ $nomi-code-review 审查暂存区。
 
 默认从目标 Git 根目录读取 `.nomi/code-review.yaml`。也可指定其他 Profile 或
 `--out` 目录。没有 Profile 时，Codex 根据项目已有检查提出草案，等你确认后再跑。
-完整流程包括结构审查、适用门禁、Codex 语义审查和有候选时的独立复核。
+完整流程包括适用门禁、共用一次 Codex 调用的结构和语义审查，以及有候选或结构意见时的独立复核。
 OCR 和 OpenQodeX 按需启用。报告默认保存在 Nomi 用户数据目录，摘要区分门禁裁决
 与不完整的 Codex 覆盖。 [Codex 适配器说明](adapters/codex/README.md)
 
@@ -149,12 +149,17 @@ gates:
 
 ### 工程结构与命名审查
 
-固定 Git 快照后，Runner 先检查目录、文件归属和命名，再运行后续项目门禁。默认
-`--structure-scope diff` 只报告本次改动引起的问题。`--structure-scope full`
-检查整个仓库，遵守 Profile 排除项，并报告存量问题。范围与 Git 快照模式独立。
-全量支持无 diff 的仓库，纯文档变更也执行第一步。
+[Python、C# 与 Java 规则索引](knowledge/rule-index.md)列出规则出处、工具编号和门禁建议。
 
-在 Profile 的 `structure_checks` 下登记命令、可选的 `include_globs` 和
+[Python 结构检查模板](examples/python-structure/README.md)提供可复制的检查器和
+Profile，以及验证存量放行、新增阻断的 CLI 示例。
+
+启用 Agent 后，目录结构、文件名和方法名审查与语义审查共用一次调用，分别写出
+`structure-advice.json` 和 `semantic-findings.json`。Agent 从仓库代码和实际用法
+判断结构问题，无需配置命名或目录规则。`--structure-scope diff` 只报告本次改动
+引起的问题，`full` 还覆盖存量问题。纯文档变更可单独运行结构审查。
+
+项目可另外在 Profile 的 `structure_checks` 下登记确定性命令、可选的 `include_globs` 和
 `timeout_seconds`。Runner 从同一个目标快照取检查器和规则，在隔离副本中对两侧
 各执行一次。命令从 `NOMI_STRUCTURE_ROOT` 读取当次输入树。执行成功时退出码为
 `0`，违规明细通过 stdout 按 [JSON 约定](workflows/code-review/schemas/structure-check.schema.json)
@@ -162,8 +167,7 @@ gates:
 `magnitude` 用于判定加重。[Profile 配置示例](README.md#structure-and-naming-review)
 
 新增、加重的违规，以及已登记检查执行失败或基线不可比，都会阻断。后续适用门禁
-继续执行。未配置规则和存量违规只记录。启用 Agent 时，另外从目录和符号索引出发，
-按需阅读源码并给出建议。报告单列这一节，记录检查范围、排除项和结果。
+继续执行。未配置规则和存量违规只记录。报告分别展示确定性结构检查和 Agent 意见。
 
 ### 选择审查范围
 

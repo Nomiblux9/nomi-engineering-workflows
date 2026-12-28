@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -75,7 +76,7 @@ def read_lines(repo, path, commit=None):
             data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES or b"\0" in data:
         return []
-    return data.decode("utf-8", errors="replace").split("\n")
+    return data.decode("utf-8", errors="surrogateescape").split("\n")
 
 
 def archive_paths(repo, head):
@@ -160,7 +161,8 @@ def collect(repo, paths, symbols, sources=()):
                 first = max(last + 1, match - 3)
                 last = first + 19
                 excerpts.append({"id": f"{kind}-{len(excerpts) + 1}", "path": path, "commit": commit,
-                                 "line": first, "text": [line[:360] for line in lines[first - 1:last]]})
+                                 "line": first, "text": [line[:360] for line in lines[first - 1:last]],
+                                 "line_digests": [line_digest(line) for line in lines[first - 1:last]]})
                 count += 1
                 if count == 3:
                     break
@@ -190,12 +192,32 @@ def save(path, value):
             temporary.unlink(missing_ok=True)
 
 
+@contextmanager
+def session_lock(state):
+    lock = state.with_suffix(".lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+b") as stream:
+        stream.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX)
+        # Closing releases the OS lock, including when a hook is interrupted.
+        yield
+
+
+def line_digest(line):
+    return hashlib.sha256(line.encode("utf-8", errors="surrogateescape")).hexdigest()
+
+
 def required_text(value, field):
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"provide a non-empty {field}")
 
 
-def decide(repo, packet, decision):
+def decide(repo, packet, decision, *, validate_scope=True):
     if decision.get("packet_id") != packet["packet_id"]:
         raise ValueError("decision refers to a different evidence packet")
     if packet["head"] != git(repo, "rev-parse", "HEAD").decode().strip() or any(
@@ -223,7 +245,7 @@ def decide(repo, packet, decision):
     cited = set()
     anchors = []
     reason_cited = False
-    entrypoint_cited = False
+    entrypoint_quotes = []
     for kind, review in reviews.items():
         required_text(review["fact"], f"{kind} fact or gap")
         refs = {item["id"]: item for item in packet["evidence"][kind]["candidates"]}
@@ -239,14 +261,15 @@ def decide(repo, packet, decision):
                 raise ValueError(f"line is outside the cited excerpt: {citation}")
             quote = ref["text"][line - ref["line"]]
             current = read_lines(repo, ref["path"], ref["commit"])
-            if not quote.strip() or line > len(current) or current[line - 1][:360] != quote:
+            if (not quote.strip() or line > len(current)
+                    or line_digest(current[line - 1]) != ref["line_digests"][line - ref["line"]]):
                 raise ValueError(f"citation is blank or stale: {citation}")
             anchor = citation.get("anchor")
             required_text(anchor, f"{kind} citation anchor")
             if not re.search(rf"(?<!\w){re.escape(anchor)}(?!\w)", quote):
                 raise ValueError(f"citation does not contain its contract anchor: {anchor}")
             if kind in {"caller", "test", "signed", "manual"} and anchor == entrypoint:
-                entrypoint_cited = True
+                entrypoint_quotes.append(current[line - 1])
             if decision.get("reason_ref") == {"id": ref["id"], "line": line}:
                 reason_cited = True
             anchors.append((anchor, quote))
@@ -266,11 +289,17 @@ def decide(repo, packet, decision):
     if status == "conflict" and len(cited) < 2:
         raise ValueError("cite both sources of the conflict")
     if status == "ready":
-        if not entrypoint_cited:
+        if not entrypoint_quotes:
             raise ValueError("cite a caller, test, signed source or manual line naming the entrypoint, or record blocked_gap")
         if not reason_cited:
             raise ValueError("reason_ref must identify a reviewed citation supporting the reason")
-        if not re.search(rf"(?<!\w){re.escape(entrypoint)}(?!\w)", verify["action"]):
+        symbol = re.compile(rf"(?<!\w){re.escape(entrypoint)}(?!\w)")
+        for path in packet["targets"] if validate_scope else ():
+            path_token = re.compile(rf"(?<![\w/.-]){re.escape(path)}(?![\w/.-])")
+            if not (any(symbol.search(line) for line in read_lines(repo, path))
+                    or any(path_token.search(quote) for quote in entrypoint_quotes)):
+                raise ValueError(f"missing entrypoint evidence for target: {path}")
+        if not symbol.search(verify["action"]):
             raise ValueError("verification action must identify how it exercises the entrypoint")
     return status
 
@@ -290,7 +319,154 @@ def check_mechanical(tool, inputs, file):
         raise ValueError("mechanical mode requires valid Python before and after") from error
 
 
-def shell_hook(repo, payload):
+def delivery_parser():
+    parser = argparse.ArgumentParser(prog="git-deliver")
+    commands = parser.add_subparsers(dest="operation", required=True)
+    commands.add_parser("stage").add_argument("paths", nargs="+")
+    commit = commands.add_parser("commit")
+    commit.add_argument("--head", required=True)
+    commit.add_argument("--tree", required=True)
+    commit.add_argument("--message", required=True)
+    commit.add_argument("--trailer", action="append", default=[])
+    commands.add_parser("push").add_argument("--head", required=True)
+    pull_request = commands.add_parser("pr")
+    pull_request.add_argument("--base", default="main")
+    pull_request.add_argument("--title", required=True)
+    pull_request.add_argument("--body", required=True)
+    return parser
+
+
+DELIVERY_OID = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})\Z")
+GITHUB_REMOTE = re.compile(
+    r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?\Z"
+)
+
+
+def delivery_git(repo, *args, absent=False):
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1",
+               GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes")
+    result = subprocess.run(
+        ["/usr/bin/git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+         "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "protocol.allow=never",
+         "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always",
+         *args], cwd=repo, env=env, capture_output=True, timeout=90,
+    )
+    if absent and result.returncode == 1:
+        return b""
+    if result.returncode:
+        raise ValueError(f"git {args[0]} failed: {os.fsdecode(result.stderr).strip()}")
+    return result.stdout
+
+
+def delivery_branch(repo):
+    root = Path(os.fsdecode(delivery_git(repo, "rev-parse", "--show-toplevel").rstrip(b"\n")))
+    if root.resolve() != repo:
+        raise ValueError("the Git worktree differs from the approved project")
+    ref = os.fsdecode(delivery_git(repo, "symbolic-ref", "HEAD").strip())
+    if not ref.startswith("refs/heads/") or ref in {"refs/heads/main", "refs/heads/master"}:
+        raise ValueError("Git delivery requires a checked-out feature branch")
+    return ref
+
+
+def delivery_git_path(repo, name):
+    path = os.fsdecode(delivery_git(repo, "rev-parse", "--git-path", name).rstrip(b"\n"))
+    return repo / path
+
+
+def check_delivery_hooks(repo, *hooks):
+    # Refuse repositories which need hooks instead of omitting their validation.
+    if git(repo, "config", "--get", "core.hooksPath", no_match=True):
+        raise ValueError("configured Git hooks require the regular Git workflow")
+    for name in hooks:
+        if os.access(delivery_git_path(repo, f"hooks/{name}"), os.X_OK):
+            raise ValueError(f"the {name} hook requires the regular Git workflow")
+
+
+def stage_delivery_paths(repo, paths):
+    check_delivery_hooks(repo, "post-index-change")
+    for name in paths:
+        path = Path(name)
+        if (path.is_absolute() or name != path.as_posix() or not path.parts
+                or any(part in {"..", ".git"} for part in path.parts)
+                or (repo / path).resolve() != repo / path or (repo / path).is_dir()):
+            raise ValueError(f"expected an explicit project file: {name}")
+        if not (repo / path).is_file():
+            tracked = delivery_git(repo, "ls-files", "-z", "--", name).split(b"\0")
+            if os.fsencode(name) not in tracked:
+                raise ValueError(f"expected an existing or tracked deleted file: {name}")
+    staged = delivery_git(repo, "diff", "--cached", "--name-only", "--no-renames", "-z", "--")
+    if set(staged.rstrip(b"\0").split(b"\0")) - {b"", *map(os.fsencode, paths)}:
+        raise ValueError("the Git index already contains changes outside the requested files")
+    filters = delivery_git(repo, "check-attr", "-z", "filter", "--", *paths).split(b"\0")
+    if any(value not in {b"unspecified", b"unset"} for value in filters[2::3]):
+        raise ValueError("a requested path uses a Git filter and requires the regular Git workflow")
+    delivery_git(repo, "add", "--", *paths)
+    return {"head": os.fsdecode(delivery_git(repo, "rev-parse", "HEAD").strip()),
+            "tree": os.fsdecode(delivery_git(repo, "write-tree").strip()), "paths": paths}
+
+
+def commit_delivery_tree(repo, ref, args):
+    check_delivery_hooks(repo, "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "reference-transaction")
+    if any(delivery_git_path(repo, marker).exists() for marker in
+           ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer")):
+        raise ValueError("finish the Git operation in progress before using Git delivery")
+    head = os.fsdecode(delivery_git(repo, "rev-parse", ref).strip())
+    tree = os.fsdecode(delivery_git(repo, "write-tree").strip())
+    if (args.head, args.tree) != (head, tree):
+        raise ValueError("the branch or staged tree changed after review")
+    if delivery_git(repo, "rev-parse", f"{head}^{{tree}}").strip() == os.fsencode(tree):
+        raise ValueError("the staged tree has no changes")
+    trailers = [word for trailer in args.trailer for word in ("--trailer", trailer)]
+    commit = os.fsdecode(delivery_git(repo, "commit-tree", tree, "-p", head, "-m", args.message, *trailers).strip())
+    delivery_git(repo, "update-ref", "-m", "commit: Code Taste Git delivery", ref, commit, head)
+    return {"commit": commit, "branch": ref.removeprefix("refs/heads/")}
+
+
+def github_delivery(repo, ref, args):
+    urls = os.fsdecode(delivery_git(repo, "remote", "get-url", "--push", "--all", "origin")).splitlines()
+    remote = GITHUB_REMOTE.fullmatch(urls[0]) if len(urls) == 1 else None
+    if not remote:
+        raise ValueError("origin must have exactly one canonical github.com push URL")
+    slug = "/".join(remote.groups())
+    if args.operation == "push":
+        check_delivery_hooks(repo, "pre-push", "reference-transaction")
+        if os.fsdecode(delivery_git(repo, "rev-parse", ref).strip()) != args.head:
+            raise ValueError("the branch changed before push")
+        delivery_git(repo, "push", "--no-follow-tags", "--recurse-submodules=no", "origin", f"{args.head}:{ref}")
+        return {"remote": slug, "branch": ref.removeprefix("refs/heads/"), "pushed": args.head}
+    delivery_git(repo, "check-ref-format", f"refs/heads/{args.base}")
+    branch = ref.removeprefix("refs/heads/")
+    if args.base == branch:
+        raise ValueError("the PR base and source must differ")
+    result = subprocess.run(
+        ["gh", "pr", "create", "--repo", f"github.com/{slug}", "--head", branch,
+         "--base", args.base, f"--title={args.title}", f"--body={args.body}"],
+        cwd=repo, env={**os.environ, "GH_PROMPT_DISABLED": "1"}, capture_output=True, text=True, timeout=90,
+    )
+    if result.returncode:
+        raise ValueError(f"gh pr create failed: {result.stderr.strip()}")
+    return {"url": result.stdout.strip()}
+
+
+def run_delivery(repo, argv):
+    args = delivery_parser().parse_args(argv)
+    for name in ("head", "tree"):
+        if hasattr(args, name) and not DELIVERY_OID.fullmatch(getattr(args, name)):
+            raise ValueError(f"--{name} requires a full Git object ID")
+    with session_lock(state_path(repo, "git-delivery")):
+        ref = delivery_branch(repo)
+        if args.operation == "stage":
+            result = stage_delivery_paths(repo, args.paths)
+        elif args.operation == "commit":
+            result = commit_delivery_tree(repo, ref, args)
+        else:
+            result = github_delivery(repo, ref, args)
+    print(json.dumps(result))
+
+
+def shell_hook(repo, payload, enable_git_delivery=False):
     inputs = payload["tool_input"]
     command = inputs["command"]
     script = Path(__file__).resolve()
@@ -317,22 +493,29 @@ def read_only_shell(command):
         profile = (f'(version 1) (allow default) (deny file-write*) '
                    f'(allow file-write* (subpath {json.dumps(scratch)}) (literal "/dev/null"))')
         return subprocess.call(
-            ["/usr/bin/sandbox-exec", "-p", profile, "/bin/bash", "-c", command],
-            env={**os.environ, "TMPDIR": scratch, "PYTHONDONTWRITEBYTECODE": "1"},
+            ["/usr/bin/sandbox-exec", "-p", profile, "/bin/zsh", "--emulate", "sh", "-f", "-c", command],
+            env={**os.environ, "TMPDIR": scratch, "TMPPREFIX": f"{scratch}/sh",
+                 "PYTHONDONTWRITEBYTECODE": "1"},
         )
 
 
 def hook(payload):
     repo = project(os.environ.get("CLAUDE_PROJECT_DIR") or payload["cwd"])
     state = state_path(repo, payload["session_id"])
+    if payload["hook_event_name"] == "PreToolUse" and payload["tool_name"] == "Bash":
+        shell_hook(repo, payload)
+        return
+    with session_lock(state):
+        edit_hook(repo, state, payload)
+
+
+def edit_hook(repo, state, payload):
     turn = state.with_suffix(".turn")
-    if payload["hook_event_name"] == "UserPromptSubmit":
+    event = payload["hook_event_name"]
+    if event == "UserPromptSubmit":
         save(turn, uuid4().hex)
         return
     tool = payload["tool_name"]
-    if tool == "Bash":
-        shell_hook(repo, payload)
-        return
     if tool not in EDIT_TOOLS:
         raise ValueError(f"{tool} cannot edit this project through the preflight; use Edit, Write or NotebookEdit")
     field = EDIT_TOOLS[tool]
@@ -343,24 +526,59 @@ def hook(payload):
     record = json.loads(state.read_text()) if state.exists() else {}
     current_turn = json.loads(turn.read_text()) if turn.exists() else None
     packet = record.get("packet", {})
-    if current_turn and current_turn == record.get("turn"):
-        if target in record.get("blocked", []):
-            raise ValueError(f"{target} has a recorded contract conflict or blocking gap; resolve it before editing")
-        if target in packet["targets"] and record.get("status") in {"ready", "mechanical"}:
-            if packet["head"] != git(repo, "rev-parse", "HEAD").decode().strip():
-                raise ValueError("HEAD changed; collect a fresh evidence packet")
-            marker = state.with_suffix(".edits") / hashlib.sha256(os.fsencode(target)).hexdigest()
-            first_edit = not marker.exists() or json.loads(marker.read_text()) != packet["packet_id"]
-            if first_edit:
-                decide(repo, {**packet, "targets": {target: packet["targets"][target]}}, record["decision"])
-            if record["status"] == "mechanical":
-                check_mechanical(tool, payload["tool_input"], repo / target)
-            if first_edit:
-                save(marker, packet["packet_id"])
-            return
+    active = current_turn is not None and current_turn == record.get("turn")
+    tool_id = payload.get("tool_use_id")
+    pending = record.setdefault("pending", {})
+    if event == "PostToolUse":
+        if active and tool_id and pending.get(target) == tool_id:
+            pending.pop(target)
+            record.setdefault("written", {})[target] = fingerprint(repo, target)
+            save(state, record)
+        return
+    if active and target in record.get("blocked", []):
+        raise ValueError(f"{target} has a recorded contract conflict or blocking gap; resolve it before editing")
+    if (active and record.get("format") == 2 and target in packet["targets"]
+            and record.get("status") in {"ready", "mechanical"}):
+        expected = record.get("written", {}).get(target, packet["targets"][target])
+        decide(repo, {**packet, "targets": {target: expected}}, record["decision"], validate_scope=False)
+        if record["status"] == "mechanical":
+            check_mechanical(tool, payload["tool_input"], repo / target)
+        if tool_id:
+            pending[target] = tool_id
+            save(state, record)
+        return
     command = shlex.join(["python3", "-I", str(Path(__file__).resolve()), "collect",
                           "--session", payload["session_id"], "--", target])
     raise ValueError(f"{target} needs an approved preflight for this turn. Run {command} (add --symbol before -- for a targeted search), then submit the evidence decision.")
+
+
+def run_decision_command(repo, state, args):
+    turn = state.with_suffix(".turn") if state else None
+    current_turn = json.loads(turn.read_text()) if turn and turn.exists() else None
+    if args.command == "collect":
+        if turn and current_turn is None:
+            raise ValueError("start a new prompt with the preflight hook enabled")
+        packet = collect(repo, args.paths, args.symbol, args.source)
+        if state:
+            previous = json.loads(state.read_text()) if state.exists() else {}
+            blocked = previous.get("blocked", []) if previous.get("turn") == current_turn else []
+            if set(packet["targets"]).intersection(blocked):
+                raise ValueError("a recorded conflict or blocking gap covers these files; resume in a new user turn")
+            save(state, {"turn": current_turn, "packet": packet, "blocked": blocked})
+        print(json.dumps(packet, indent=2, ensure_ascii=True))
+        return
+    record = json.loads(state.read_text())
+    if current_turn is None or record["turn"] != current_turn:
+        raise ValueError("collect evidence in the current turn before deciding")
+    packet = record["packet"]
+    if set(packet["targets"]).intersection(record["blocked"]):
+        raise ValueError("a recorded conflict or blocking gap covers these files; resume in a new user turn")
+    decision = json.loads(args.json) if args.json is not None else json.load(sys.stdin)
+    status = decide(repo, packet, decision)
+    if status in {"conflict", "blocked_gap"}:
+        record["blocked"].extend(packet["targets"])
+    save(state, {**record, "format": 2, "status": status, "decision": decision})
+    print(status)
 
 
 def main():
@@ -386,33 +604,8 @@ def main():
             return 0
         repo = project(args.repo)
         state = state_path(repo, args.session) if args.session else None
-        turn = state.with_suffix(".turn") if state else None
-        # A hook introduced mid-session can receive edits before the first prompt event.
-        current_turn = json.loads(turn.read_text()) if turn and turn.exists() else None
-        if args.command == "collect":
-            if turn and current_turn is None:
-                raise ValueError("start a new prompt with the preflight hook enabled")
-            packet = collect(repo, args.paths, args.symbol, args.source)
-            if state:
-                previous = json.loads(state.read_text()) if state.exists() else {}
-                blocked = previous.get("blocked", []) if previous.get("turn") == current_turn else []
-                if set(packet["targets"]).intersection(blocked):
-                    raise ValueError("a recorded conflict or blocking gap covers these files; resume in a new user turn")
-                save(state, {"turn": current_turn, "packet": packet, "blocked": blocked})
-            print(json.dumps(packet, indent=2, ensure_ascii=True))
-        else:
-            record = json.loads(state.read_text())
-            if current_turn is None or record["turn"] != current_turn:
-                raise ValueError("collect evidence in the current turn before deciding")
-            packet = record["packet"]
-            if set(packet["targets"]).intersection(record["blocked"]):
-                raise ValueError("a recorded conflict or blocking gap covers these files; resume in a new user turn")
-            decision = json.loads(args.json) if args.json is not None else json.load(sys.stdin)
-            status = decide(repo, packet, decision)
-            if status in {"conflict", "blocked_gap"}:
-                record["blocked"].extend(packet["targets"])
-            save(state, {**record, "status": status, "decision": decision})
-            print(status)
+        with session_lock(state) if state else nullcontext():
+            run_decision_command(repo, state, args)
         return 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(f"Code Taste preflight: {error}", file=sys.stderr)

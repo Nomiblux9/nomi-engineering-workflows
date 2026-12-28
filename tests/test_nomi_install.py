@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 spec = importlib.util.spec_from_file_location("nomi_installer", Path(__file__).resolve().parents[1] / "install.py")
 installer = importlib.util.module_from_spec(spec)
@@ -21,6 +22,21 @@ class InstallerTests(unittest.TestCase):
         self.skills = self.root / "skills"
         self.skills.mkdir()
         self.skill = self.skills / "nomi-code-review"
+
+    def test_archive_and_checkout_install_exclude_evaluation_fixtures(self):
+        checkout = self.root / "installed-source"
+        installer.materialize(checkout)
+        package = installer.build(self.root / "candidate")
+        with ZipFile(package) as archive:
+            files = {name.removeprefix("payload/") for name in archive.namelist()
+                     if name.startswith("payload/")}
+        self.assertEqual(files, {path.relative_to(checkout).as_posix()
+                                 for path in checkout.rglob("*") if path.is_file()})
+        for directory in ("skills/code-taste/evals", "workflows/code-review/evals"):
+            self.assertTrue((installer.ROOT / directory).is_dir())
+            self.assertFalse((checkout / directory).exists())
+        self.assertIn("skills/code-taste/SKILL.md", files)
+        self.assertIn("workflows/code-review/workflow.yaml", files)
 
     def test_managed_upgrade_activates_only_unmodified_previous_skill(self):
         installer.activate_skill(self.skill, None, b"version one")

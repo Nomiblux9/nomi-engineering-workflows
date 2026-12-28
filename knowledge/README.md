@@ -2,6 +2,8 @@
 
 This is L1/L2 generic knowledge that is reusable across projects and agents.
 
+- The [Python, C#, and Java rule index](rule-index.md) maps external guidance to
+  executable checks and explains when to enable them as gates.
 - General review principles belong in workflow steps or rule contracts.
 - C#/.NET-specific engineering references belong under `knowledge/csharp/`.
 - Project-specific facts (business rules, AITrust architecture, ownership,

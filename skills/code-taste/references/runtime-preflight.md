@@ -4,11 +4,11 @@
 
 ## 启用 Claude Code hook
 
-接入仓库时，把[配置示例](claude-preflight.example.json)中的 `UserPromptSubmit` 和 `PreToolUse` 条目合并到项目 `.claude/settings.json`，保留已有条目，并将脚本路径改成项目中实际可用的路径。新会话需要信任项目且允许项目 hook。
+接入仓库时，把[配置示例](claude-preflight.example.json)中的 `UserPromptSubmit`、`PreToolUse` 和 `PostToolUse` 条目合并到项目 `.claude/settings.json`，保留已有条目，并将脚本路径改成项目中实际可用的路径。新会话需要信任项目且允许项目 hook。
 
-每条用户消息开启新的检查范围。`Edit`、`Write` 和 `NotebookEdit` 写入仓库时，hook 要求会话和轮次中已有覆盖该文件的决定。第一次写各文件前复核 HEAD、文件字节和引用。扩大范围要重新采集。`conflict` 和 `blocked_gap` 阻止本轮编辑涉及的文件，其他文件可单独取证。用户处理分歧后，在新一轮重新取证。
+每条用户消息开启新的检查范围。`Edit`、`Write` 和 `NotebookEdit` 写入仓库时，hook 要求会话和轮次中已有覆盖该文件的决定。每次写入前复核 HEAD、目标指纹与引用完整行。只有匹配的工具成功事件才更新目标指纹；若未安装 `PostToolUse`，首次写入仍会受检，但再次写同一文件前要重新取证。扩大范围要重新采集。`conflict` 和 `blocked_gap` 阻止本轮编辑涉及的文件，其他文件可单独取证。用户处理分歧后，在新一轮重新取证。
 
-macOS 上，普通 Bash 命令通过系统沙箱运行，只能写本次命令的 `TMPDIR` 和 `/dev/null`。适合 `git diff` 及支持临时输出目录的测试；提交、格式化回写和原地构建需要在受控的编辑工具或用户自己的终端完成。其他平台可通过 Bash 使用下述取证命令，也可用 `Read`、`Glob`、`Grep`，普通 Bash 命令会被拦截。配置拦截 `PowerShell`、终端 MCP 的 `run_in_terminal` 和 `open_terminal_tab`。覆盖范围由宿主触发的匹配事件决定，用户自己的终端、外部编辑器、其他客户端以及未配置的扩展工具需要各自的约束。
+macOS 上，普通 Bash 工具命令由系统 zsh 的 `sh` 兼容模式在系统沙箱内运行，只支持可移植的 shell 语法，只能写本次命令的 `TMPDIR` 和 `/dev/null`。适合 `git diff` 及支持临时输出目录的测试；提交、格式化回写和原地构建需要在受控的编辑工具或用户自己的终端完成。其他平台可通过 Bash 使用下述取证命令，也可用 `Read`、`Glob`、`Grep`，普通 Bash 命令会被拦截。配置拦截 `PowerShell`、终端 MCP 的 `run_in_terminal` 和 `open_terminal_tab`。覆盖范围由宿主触发的匹配事件决定，用户自己的终端、外部编辑器、其他客户端以及未配置的扩展工具需要各自的约束。
 
 ## 采集与提交决定
 
@@ -42,7 +42,7 @@ python3 -I skills/code-taste/scripts/preflight.py collect --symbol dispatch src/
 }
 ```
 
-`ready` 至少引用一条直接包含入口名称的调用方、测试、签字或手册原文。其他引用需通过原文中的共同锚点连回入口。例如 `dispatch=oak` 将 `oak` 关联到 `dispatch`，然后 `oak,v1` 可补充版本含义。若来源有别名或存在中间映射，用 `--source` 补录桥接行。真实引用也可能碰巧包含同名符号，入口和版本的语义、理由的可信度以及实际结果仍需核对调用路径与测试。
+`ready` 至少引用一条直接包含入口名称的调用方、测试、签字或手册原文。每个目标还需在当前小型文本文件中包含该入口，或由一条同时包含入口与目标仓库相对路径的引用建立联系；新增文件使用后者。无关入口分别取证。其他引用需通过原文中的共同锚点连回入口。例如 `dispatch=oak` 将 `oak` 关联到 `dispatch`，然后 `oak,v1` 可补充版本含义。若来源有别名或存在中间映射，用 `--source` 补录桥接行。真实引用也可能碰巧包含同名符号，入口和版本的语义、理由的可信度以及实际结果仍需核对调用路径与测试。
 
 `conflict` 至少引用两处互斥证据，并向用户说明分歧。缺失信息可能改变实现时记录 `blocked_gap`。每个证据类别都要说明引用支持的事实或已核查的缺口。`reason` 写明该入口在所述输入下为何需要改动，以及调用方可观察的代价或收益。`ready` 还要用 `reason_ref` 指向一条已核查的支持引用，并在 `verify.action` 中写出怎样执行该入口。
 

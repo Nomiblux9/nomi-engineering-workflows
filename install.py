@@ -18,6 +18,7 @@ SKILL = Path("skills/nomi-code-review/SKILL.md")
 MANAGED = b"\n<!-- nomi-managed-sha256: "
 ASSETS = (Path("pyproject.toml"), Path("src/nomi_engineering_workflows"), Path("workflows"),
           Path("skills/code-taste"), SKILL)
+EVALUATION_DIRS = (Path("skills/code-taste/evals"), Path("workflows/code-review/evals"))
 
 
 def data_directory() -> Path:
@@ -33,6 +34,8 @@ def payload_files(source: Path):
         path = source / asset
         for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
             relative = file.relative_to(source)
+            if any(relative.is_relative_to(directory) for directory in EVALUATION_DIRS):
+                continue
             if file.is_file() and "__pycache__" not in relative.parts and file.suffix != ".pyc":
                 yield relative, file.read_bytes()
 

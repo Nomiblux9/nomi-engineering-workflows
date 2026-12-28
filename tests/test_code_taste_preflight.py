@@ -59,13 +59,14 @@ class PreflightTest(unittest.TestCase):
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], cwd=self.repo,
                               input=json.dumps(payload), capture_output=True, text=True, env=self.env)
 
-    def hook(self, event="PreToolUse", tool="Edit", path=TARGET, session="test-session", **inputs):
+    def hook(self, event="PreToolUse", tool="Edit", path=TARGET, session="test-session", tool_id="tool-1", **inputs):
         entry = self.settings[event][0]
-        if event == "PreToolUse":
+        if event in {"PreToolUse", "PostToolUse"}:
             self.assertIsNotNone(re.fullmatch(entry["matcher"], tool))
         field = "notebook_path" if tool == "NotebookEdit" else "file_path"
         payload = {"hook_event_name": event, "session_id": session, "cwd": str(self.repo),
-                   "tool_name": tool, "tool_input": {field: str(self.repo / path), **inputs}}
+                   "tool_name": tool, "tool_use_id": tool_id,
+                   "tool_input": {field: str(self.repo / path), **inputs}}
         return subprocess.run(entry["hooks"][0]["command"], shell=True, input=json.dumps(payload),
                               cwd=self.repo, capture_output=True, text=True, env=self.env)
 
@@ -100,7 +101,8 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.hook().returncode, 0)
         self.write(TARGET, "def dispatch(items): return 1")
-        self.assertEqual(self.hook(tool="Write").returncode, 0)
+        self.assertEqual(self.hook("PostToolUse").returncode, 0)
+        self.assertEqual(self.hook(tool="Write", tool_id="tool-2").returncode, 0)
         self.assertEqual(self.hook(tool="NotebookEdit", path="other.ipynb").returncode, 2)
         self.assertEqual(self.hook(session="another-session").returncode, 2)
         self.assertEqual(self.hook("UserPromptSubmit").returncode, 0)
@@ -112,6 +114,7 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(self.submit(decision).returncode, 0)
         self.assertIn("recorded contract conflict", self.hook().stderr)
         self.assertEqual(self.submit(self.decision(packet)).returncode, 2)
+        self.write("independent.py", "def dispatch(items): return len(items)")
         independent = self.collect("independent.py")
         self.assertIn("recorded contract conflict", self.hook().stderr)
         self.assertIn("different evidence packet", self.submit(self.decision(packet)).stderr)
@@ -156,7 +159,8 @@ class PreflightTest(unittest.TestCase):
         original = (self.repo / TARGET).read_text()
         self.assertEqual(self.hook(tool="Write", content=original + "\n").returncode, 0)
         self.write(TARGET, original)
-        self.assertIn("only extra blank LF lines", self.hook(tool="Write", content=changed).stderr)
+        self.assertEqual(self.hook("PostToolUse", tool="Write", content=original + "\n").returncode, 0)
+        self.assertIn("only extra blank LF lines", self.hook(tool="Write", tool_id="next", content=changed).stderr)
         self.assertEqual(self.hook(tool="Edit", old_string="0", new_string="2").returncode, 2)
 
     def run_bash(self, command):
@@ -182,13 +186,67 @@ class PreflightTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS shell sandbox")
     def test_shell_can_verify_but_cannot_write_project_files(self):
+        probe = subprocess.run(["/usr/bin/sandbox-exec", "-p", "(version 1) (allow default)", "/usr/bin/true"],
+                               capture_output=True, text=True)
+        if probe.returncode and "sandbox_apply: Operation not permitted" in probe.stderr:
+            self.skipTest("host does not allow a nested macOS sandbox")
+        self.assertEqual(probe.returncode, 0, probe.stderr)
         result = self.run_bash('test -f src/engine.py && touch "$TMPDIR/check" && test -f "$TMPDIR/check"')
         self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_bash("wc -c <<'EOF'\nabc\nEOF")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "4")
         original = (self.repo / TARGET).read_bytes()
         for command in ("printf changed > src/engine.py", "mkdir new-dir", "touch .git/nomi-code-taste/bypass"):
             self.assertNotEqual(self.run_bash(command).returncode, 0, command)
         self.assertEqual((self.repo / TARGET).read_bytes(), original)
         self.assertFalse((self.repo / "new-dir").exists())
+
+    def test_failed_write_cannot_advance_target_fingerprint(self):
+        self.assertEqual(self.submit(self.decision(self.collect(TARGET))).returncode, 0)
+        self.assertEqual(self.hook().returncode, 0)
+        self.write(TARGET, "def dispatch(items): return 2")
+        self.assertIn("edit target changed", self.hook(tool_id="retry").stderr)
+        self.assertEqual(self.hook("PostToolUse", tool_id="unrelated").returncode, 0)
+        self.assertIn("edit target changed", self.hook(tool_id="retry").stderr)
+
+    def test_collect_waits_for_session_lock(self):
+        import runpy
+
+        preflight = runpy.run_path(str(SCRIPT))
+        state = preflight["state_path"](self.repo, "test-session")
+        command = [sys.executable, "-I", str(SCRIPT), "collect", "--session", "test-session", TARGET]
+        child = None
+        try:
+            with preflight["session_lock"](state):
+                child = subprocess.Popen(command, cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    child.communicate(timeout=0.5)
+            output, error = child.communicate(timeout=15)
+            self.assertEqual(child.returncode, 0, error.decode())
+            self.assertIn(TARGET, json.loads(output)["targets"])
+        finally:
+            if child is not None:
+                if child.poll() is None:
+                    child.kill()
+                child.communicate()
+
+    def test_approval_cannot_cover_an_unrelated_target(self):
+        self.write("billing.py", "def invoice(): return 5")
+        result = self.submit(self.decision(self.collect(TARGET, "billing.py")))
+        self.assertIn("entrypoint evidence for target: billing.py", result.stderr)
+
+    def test_citation_compares_entire_line(self):
+        path, text = EVIDENCE["manual"]
+        decision = self.decision(self.collect(TARGET))
+        self.write(path, text + " " * 400 + "v1")
+        packet = self.collect(TARGET, extras=("--source", f"manual={path}:1"))
+        decision["packet_id"] = packet["packet_id"]
+        self.assertEqual(packet["evidence"]["manual"]["candidates"][0]["path"], path)
+        decision["reviews"]["manual"]["refs"][0]["id"] = "manual-1"
+        self.assertEqual(self.submit(decision).returncode, 0)
+        self.write(path, text + " " * 400 + "v2")
+        self.assertIn("citation is blank or stale", self.hook().stderr)
 
     def test_rejects_target_modified_before_first_edit(self):
         decision = self.decision(self.collect(TARGET))
