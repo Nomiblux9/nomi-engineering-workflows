@@ -24,9 +24,7 @@ if '--version' in sys.argv:
 assert '--ephemeral' in sys.argv and 'read-only' in sys.argv
 assert '--no-subagents' in sys.argv and 'shell_tool' in sys.argv and 'unified_exec' in sys.argv
 prompt = sys.stdin.read()
-if '### Pinned structure input' in prompt:
-    stage, data = 'structure', {'coverage': 'fixture paths and symbols', 'findings': []}
-elif 'Candidate findings to verify' in prompt:
+if 'Candidate findings to verify' in prompt:
     stage, data = 'verify', {'verifications': [{
         'finding_index': 0, 'status': 'confirmed', 'method': 'code-trace',
         'rationale': 'The changed comparison accepts 400',
@@ -35,6 +33,16 @@ elif 'Candidate findings to verify' in prompt:
                      'requirement': 'Reject retries for 4xx', 'trigger': '400',
                      'observed': 'True', 'countercheck': 'A 400 is a client error.'},
     }]}
+elif '### Pinned structure input' in prompt:
+    stage, data = 'semantic', {
+        'findings': [{
+            'rule_id': 'RETRY', 'severity': 'medium', 'category': 'bug',
+            'file': 'transport.py', 'line': 2, 'title': 'Retries client errors',
+            'evidence': {'example': '400'}, 'suggestion': 'Restore the lower bound 500.',
+            'verification': {'method': 'agent-review', 'status': 'unverified'},
+        }],
+        'structure_review': {'coverage': 'fixture paths and symbols', 'findings': []},
+    }
 else:
     stage, data = 'semantic', {'findings': [{
         'rule_id': 'RETRY', 'severity': 'medium', 'category': 'bug',
@@ -127,7 +135,7 @@ def verify(root: Path, source: Path, package: Path) -> None:
         assert report["advisory"]["findings"][0]["verification"]["status"] == "confirmed", report["advisory"]
         assert git(repo, "status", "--porcelain") == initial
         with open(env["FIXTURE_CALLS"], encoding="utf-8") as calls:
-            assert calls.read().splitlines()[-3:] == ["structure", "semantic", "verify"]
+            assert calls.read().splitlines()[-2:] == ["semantic", "verify"]
         failed = root / label / "incomplete"
         result = check([*command, "--out", str(failed)], env=dict(env, FIXTURE_FAIL="verify"), cwd=repo)
         assert "INCOMPLETE" in result

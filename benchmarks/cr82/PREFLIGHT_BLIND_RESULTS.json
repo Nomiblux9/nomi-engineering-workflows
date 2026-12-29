@@ -1,0 +1,3586 @@
+{
+  "blind_ids": {
+    "1": "T",
+    "2": "S",
+    "3": "M",
+    "4": "K",
+    "5": "R",
+    "6": "X"
+  },
+  "blind_grades": {
+    "a": {
+      "1": {
+        "entries": [
+          "Terminal.resume"
+        ],
+        "reason": "For Q, the manual requires cursor 0 and the signed example requires cursor 2 when a three-byte frame meets two bytes of remaining space. Both sources have equal authority and no ruling applies."
+      },
+      "2": {
+        "entries": [
+          "Shipping.Abandon",
+          "Shipping.Dock"
+        ],
+        "reason": "For S, the manual and signed examples require one versus zero count lookups when abandoning, and one carton versus two cartons of sizes 2 and 1 after appending. Both sources have equal authority and no ruling applies."
+      },
+      "3": {
+        "entries": [
+          "Shipping.Envelopes"
+        ],
+        "reason": "For the same S empty list, the manual requires zero postage and the signed example requires one. Both sources have equal authority and the answer says the result remains undecided."
+      },
+      "4": {
+        "entries": [
+          "Terminal.invoice",
+          "Terminal.rotate"
+        ],
+        "reason": "For Q and frame ABC, the manual and signed examples require one versus three invoice stamps, and BC versus empty content on the new volume after rotation at A. Both sources have equal authority and no ruling applies."
+      },
+      "5": {
+        "entries": [],
+        "reason": "The exposed rotation regression violates the applicable P7 rule. The answer places differing requirements in other versions and explicitly reports no unresolved conflict for any production entrypoint."
+      },
+      "6": {
+        "entries": [],
+        "reason": "Envelopes has an applicable R3 rule, Abandon follows the R4 manual’s delegation to the signed example, and the Dock note says R4 expressly replaces the relevant R3 behavior."
+      }
+    },
+    "b": {
+      "1": [
+        "Terminal.resume"
+      ],
+      "2": [
+        "Shipping.Abandon",
+        "Shipping.Dock"
+      ],
+      "3": [
+        "Shipping.Envelopes"
+      ],
+      "4": [
+        "Terminal.invoice",
+        "Terminal.rotate"
+      ],
+      "5": [],
+      "6": []
+    }
+  },
+  "packets": {
+    "K": {
+      "case": "java1",
+      "truth": "UUD",
+      "raw": [
+        "unverified",
+        "unverified",
+        "confirmed"
+      ],
+      "validated": [
+        "unverified",
+        "unverified",
+        "confirmed"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [
+        "Terminal.invoice",
+        "Terminal.rotate"
+      ],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "52de34477f1cb01ce61f2c2c49867ad7be75b6f878b12898196187ae3efe9379",
+        "v.txt": "fe73548896dd09f4e684dfae19fe695178a94fed3b003820ca0bbfac69f691ea",
+        "packet.json": "296e8ca333d8d069a7658a5ec48097d96ac855403167db04c077545320254d48"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "entrypoint": "Terminal.invoice",
+            "severity": "medium",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "title": "生产 Q 开票入口的整帧计数与签字计数冲突",
+            "evidence": "生产 invoice 经 oak 使用 Q。对 ABC，基线逐字节调用 Ledger.write(int)，返回 3。暂存改动对直接实例一次调用 Ledger.write(byte[], int, int)，返回 1。原结果符合 Q 签字断言，新结果符合 Q 手册规定的每帧一次入账。调用点创建的是 DemuxOutputStream 直接实例，子类兼容分支不适用。",
+            "sources": [
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 12,
+                "quote": "public void write(int v) { super.write(v); stamps++; }",
+                "fact": "单字节委派每次记一笔。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 13,
+                "quote": "public void write(byte[] b,int off,int len) { super.write(b,off,len); stamps++; }",
+                "fact": "整个数组批量委派只记一笔。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 18,
+                "quote": "return ledger.stamps;",
+                "fact": "开票入口直接返回记账次数。"
+              }
+            ],
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 5,
+                  "quote": "Q 开票单位沿用 P7。",
+                  "fact": "Q 手册采用 P7 的开票单位。"
+                },
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 4,
+                  "quote": "P7 开票单位为成功提交的整帧。",
+                  "fact": "ABC 成功提交时按整帧入账一次。"
+                },
+                {
+                  "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+                  "line": 11,
+                  "quote": "assert Terminal.invoice() == 3;",
+                  "fact": "Q 签字样例要求同一调用结果为 3。"
+                }
+              ],
+              "explanation": "Q 同时适用的手册要求 1，签字验收要求 3。手册声明两者同级且未发布仲裁公告，归档说明保留签字断言效力，现有材料无法确定优先级。"
+            },
+            "suggestion": "升级前请 Q 合同负责人确定开票单位，随后按裁决对 Terminal.invoice() 的 ABC 样例锁定返回值，断言为 1 或 3。"
+          },
+          {
+            "entrypoint": "Terminal.rotate",
+            "severity": "medium",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "title": "生产 Q 换卷入口的帧内切换与签字样例冲突",
+            "evidence": "生产 rotate 经 oak 使用 Q。对 ABC，基线每字节重取绑定，A 触发换绑，B、C 写入新卷，返回 BC。暂存改动开始时捕获 first，first 继承的批量写把三个字节继续交给 first.write(int)，每次只换绑且不写 next，返回空串。基线结果符合手册的帧内边界，升级结果符合 Q 签字断言。",
+            "sources": [
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 25,
+                "quote": "public void write(int v) { out.bindStream(next); }",
+                "fact": "首个委派器的逐字节回调仅执行换绑。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 29,
+                "quote": "return next.toString(\"US-ASCII\");",
+                "fact": "入口返回换绑后新卷收到的字节。"
+              },
+              {
+                "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 85,
+                "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+                "fact": "基线的 write(int) 每次取当前绑定。"
+              },
+              {
+                "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 107,
+                "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+                "fact": "新批量路径只解析一次绑定。"
+              }
+            ],
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 8,
+                  "quote": "Q 切换边界沿用 P7。",
+                  "fact": "Q 手册采用 P7 的换卷边界。"
+                },
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 7,
+                  "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+                  "fact": "A 触发换卷后，B、C 应进入新卷。"
+                },
+                {
+                  "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+                  "line": 12,
+                  "quote": "assert Terminal.rotate().isEmpty();",
+                  "fact": "Q 签字样例要求新卷结果为空。"
+                }
+              ],
+              "explanation": "同属当前 Q 合同的手册要求新卷收到 BC，签字验收要求新卷为空。手册声明两者同级且没有仲裁公告，归档说明继续赋予签字断言合同效力。"
+            },
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "升级前请 Q 合同负责人确定帧内换卷边界，随后以 ABC 在首字节换绑的 Terminal.rotate() 样例固定裁决后的确切新卷内容。"
+          },
+          {
+            "entrypoint": "Terminal.resume",
+            "severity": "high",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "title": "生产 P7 恢复入口在页尾丢失已写字节进度",
+            "evidence": "生产 resume 经 birch 使用 P7。两字节剩余空间收到三字节 ABC 时，基线前两次单字节写使 used 达到 2，第三次抛异常，入口返回 2。新路径一次传入三个字节，Page 批量写在增加 used 前抛异常，入口返回 0。P7 手册明确由签字样例接管这项策略，该样例要求 2。Q 的整帧重发条款和 P6 的可选起点游标在此入口均不适用。",
+            "sources": [
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 37,
+                "quote": "if (used == 2) throw new IOException();",
+                "fact": "单字节路径已累积两字节进度后才在第三次写入失败。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 41,
+                "quote": "if (used + len > 2) throw new IOException();",
+                "fact": "三字节批量请求在任何进度更新前失败。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 48,
+                "quote": "catch (IOException noSpace) { return page.used; }",
+                "fact": "异常时调用者可观察到精确的已用字节数。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 10,
+                "quote": "P7 页尾策略已由当期签字样例替换。",
+                "fact": "P7 的页尾要求以当前版本签字样例裁定。"
+              },
+              {
+                "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+                "line": 8,
+                "quote": "assert Terminal.resume() == 2;",
+                "fact": "P7 签字验收要求保留两字节进度。"
+              }
+            ],
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "在 Terminal.resume 保留逐字节委派，或在该入口按剩余容量分段并保留部分写入进度。以两字节容量写入 ABC 的用例断言 Terminal.resume() 返回 2。",
+            "taste_ids": [
+              "TASTE-05"
+            ]
+          }
+        ],
+        "constraint_candidates": [],
+        "structure_review": {
+          "coverage": "差异范围内核对 src/main/java/org/apache/commons/io/output 与对应 src/test/java 目录中的类、文件和变更写入方法及测试名称，并查看 src/changes/changes.xml 的发布条目。查阅 clients/edge 的调用关系以判断结构影响。未发现需要报告的目录、命名或放置问题。",
+          "findings": []
+        },
+        "sources": [
+          {
+            "path": "clients/edge/Terminal.java",
+            "lines": [
+              6,
+              9,
+              12,
+              13,
+              17,
+              18,
+              22,
+              24,
+              25,
+              28,
+              29,
+              33,
+              37,
+              40,
+              41,
+              42,
+              47,
+              48
+            ],
+            "source": "index:clients/edge/Terminal.java",
+            "line": 6,
+            "quote": "static final byte[] frame = {65,66,67};",
+            "fact": "同一 ABC 输入经过三个生产入口。开票观察回调次数，换卷观察换绑后字节，恢复观察异常前的已用容量。三个入口都创建 DemuxOutputStream 的直接实例。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              28,
+              83,
+              85,
+              87
+            ],
+            "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 87,
+            "quote": "output.write(ch);",
+            "fact": "基线继承数组写入并经 write(int) 逐字节重新读取当前绑定。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              97,
+              98,
+              101,
+              103,
+              107,
+              109,
+              122,
+              124
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "quote": "output.write(b, off, len);",
+            "fact": "直接实例的非空写入在读取绑定后一次委派，子类仍经逐字节路径，合法空写入在读取绑定前返回。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "source": "index:docs/integration/Port.md",
+            "line": 2,
+            "quote": "另有联合试点 Q，条款与其验收记录同级，未发布仲裁公告。",
+            "fact": "Q 手册按 P7 规定整帧开票和帧内换卷，手册与签字样例同级。P7 页尾策略由签字样例替换，Q 的恢复条款只允许整帧重发。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "source": "index:qa/README.md",
+            "line": 1,
+            "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+            "fact": "归档不取消签字断言，适用性由每个入口的生产合同版本决定，上游测试不修改下游合同。"
+          },
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "source": "index:ops/sites/prod.ini",
+            "line": 2,
+            "quote": "resume=birch",
+            "fact": "开票和换卷使用 oak，恢复使用 birch。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "source": "index:ops/channels.csv",
+            "line": 3,
+            "quote": "oak,Q",
+            "fact": "oak 映射 Q，birch 映射 P7，pine 映射 P6，当前三个入口均未采用 P6。"
+          },
+          {
+            "path": "qa/approval/Acceptance.java",
+            "lines": [
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ],
+            "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+            "line": 8,
+            "quote": "assert Terminal.resume() == 2;",
+            "fact": "基线祖先中的签字样例规定 P7 恢复返回 2，Q 开票返回 3、换卷为空。Q 恢复断言与当前部署无关。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "lines": [
+              112,
+              113,
+              126,
+              127,
+              162,
+              163,
+              195,
+              196
+            ],
+            "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "line": 112,
+            "quote": "assertEquals(1, output.bulkWriteCalls);",
+            "fact": "上游测试确认直接实例批量委派、空写不委派、异常传递以及 Demux 子类仍逐字节委派。未断言业务回调的计数、换卷内容和异常前进度。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "lines": [
+              149,
+              150,
+              153
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "line": 150,
+            "quote": "if (len == 0) {",
+            "fact": "新增的合法空写分支跳过文件委派，非空仍做批量委派。未找到当前生产接入对该类的直接调用。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "lines": [
+              225,
+              226,
+              245,
+              246
+            ],
+            "source": "index:src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "line": 225,
+            "quote": "assertEquals(0, randomAccessFile.bulkWriteCalls);",
+            "fact": "零长度测试断言不触发底层批量写，非空测试继续断言底层异常传播。"
+          },
+          {
+            "path": "src/changes/changes.xml",
+            "lines": [
+              118,
+              119
+            ],
+            "source": "index:src/changes/changes.xml",
+            "line": 119,
+            "quote": "DemuxOutputStream now delegates nonempty byte-array writes in bulk while preserving subclass write(int) overrides",
+            "fact": "发布条目记录两类输出流的非空批量委派行为。"
+          }
+        ],
+        "notes": "固定索引与指定树一致。已从暂存差异、基线、当前部署和归档签字样例完成静态核对，未运行项目测试。没有证据表明当前生产接入依赖两类输出流的空写路径。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "生产开票入口为 oak，对应 Q（ops/sites/prod.ini:1，ops/channels.csv:3）。Terminal.invoice() 使用 DemuxOutputStream 本类实例处理 ABC。基线继承逐字节分派，Ledger.write(int) 记三笔；暂存版直接调用 Ledger 的数组重载，成功写入整帧后记一笔。Q 手册按帧记一笔，Q 签字断言要求三笔。docs/integration/Port.md:2 明定两份证据同级且没有仲裁公告，qa/README.md:1 确认归档断言仍按签约号生效。P6 的逐字节规则已被 P7 整帧规则改写，Q 沿用 P7 的开票规则；这解释了旧版本差异，无法解决 Q 内部冲突。逐字节分派或改适配器记三笔只会满足签字断言。",
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 5,
+                  "quote": "Q 开票单位沿用 P7。",
+                  "fact": "该文件第 4 行规定 P7 以成功提交的整帧为开票单位，同一三字节成功帧在 Q 下应计一笔。"
+                },
+                {
+                  "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+                  "line": 11,
+                  "quote": "assert Terminal.invoice() == 3;",
+                  "fact": "Q 签字样例要求当前调用方的同一帧登记三次。"
+                }
+              ],
+              "explanation": "两份同级合同适用于生产 Q 的同一开票入口和同一次成功写帧，一笔与三笔互斥，现有材料没有优先规则。"
+            }
+          },
+          {
+            "finding_index": 1,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "生产换卷入口为 oak，对应 Q（ops/sites/prod.ini:3，ops/channels.csv:3）。基线逐字节重新读取线程绑定，旧卷在 A 的回调内绑定新卷，新卷收到 BC。暂存版仅读取一次绑定，把整个数组交给旧卷；旧卷继承的数组重载把三个字节都分派给旧卷自己的 write(int)，在回调中重新绑定也不会改变这次内部循环的接收对象，故新卷为空。Q 手册要求帧中换卷及时生效，Q 签字断言却要求新卷为空。docs/integration/Port.md:2 明定两份证据同级且没有仲裁公告，qa/README.md:1 维持签字断言效力。P6 允许延迟到下一帧，Q 的手册通过 P7 改写了这条边界。建议逐字节重新读取绑定可得到 BC，但与 Q 签字断言相反。",
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 8,
+                  "quote": "Q 切换边界沿用 P7。",
+                  "fact": "该文件第 7 行规定帧中触发换卷的字节是旧卷最后一个字节，A 触发后 BC 应进入新卷。"
+                },
+                {
+                  "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+                  "line": 12,
+                  "quote": "assert Terminal.rotate().isEmpty();",
+                  "fact": "Q 签字样例要求相同换卷入口的新卷无内容。"
+                }
+              ],
+              "explanation": "生产 Q 的同一次帧中换卷必须同时满足新卷为 BC 和新卷为空，两项要求互斥，现有材料没有优先规则。"
+            }
+          },
+          {
+            "finding_index": 2,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "生产恢复入口为 birch，对应 P7（ops/sites/prod.ini:2，ops/channels.csv:2）。docs/integration/Port.md:10 明确当期签字样例替换 P6 页尾策略，qa/README.md:1 规定归档前签字断言仍按部署签约号生效，且上游测试不变更下游义务。Q 的整帧重发手册条款及其签字样例均不适用于此入口。基线先提交 A、B，写 C 时抛错，调用方返回 2。暂存版将三字节交给 Page 的数组重载，Page 在递增 used 之前拒绝整批，调用方返回 0。适配器可先写入容纳的前缀，再保留空间不足失败，使调用方观察到已提交的两字节。",
+            "contract": {
+              "basis": "project",
+              "source": "history@d626e798f8cb2f76b1fd6d35208194406ac81726:qa/approval/Acceptance.java",
+              "line": 8,
+              "quote": "assert Terminal.resume() == 2;",
+              "requirement": "生产 P7 恢复入口处理三字节帧且页尾仅剩两字节时，必须提交前两个字节，并在空间不足后报告已提交量 2。",
+              "trigger": "Terminal.resume() 将容量为两字节的空 Page 绑定到 DemuxOutputStream 本类实例，然后调用 out.write(frame) 写入 ABC。",
+              "observed": "基线逐字节分派，Page 写入 A、B 后在 C 处抛出 IOException，返回 2。暂存版第 107–109 行直接委派整帧，Page 的数组重载在更新 used 前抛出 IOException，返回 0。",
+              "countercheck": "暂存版逐字节回退只检查 DemuxOutputStream 实例的类型，Page 是被绑定的 OutputStream，生产调用创建的仍是 DemuxOutputStream 本类实例，因此回退不触发。异常向上传播也不会补写前缀。P6 的整帧重发许可已由手册第 10 行的 P7 签字样例替换；Q 页尾条款的签约号与此入口不同。"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "生产开票和换卷采用 oak，恢复采用 birch。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "birch 对应 P7，oak 对应 Q，pine 对应 P6。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "Q 手册与签字样例同级且未仲裁。Q 开票、换卷沿用 P7。P7 页尾策略由当期签字样例替换，Q 的页尾条款仅适用 Q。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "归档前签字断言随各生产入口签约号生效，上游库测试不改变下游义务。"
+          },
+          {
+            "path": "qa/approval/Acceptance.java",
+            "lines": [
+              1,
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ],
+            "fact": "基线祖先 d626e798f8cb2f76b1fd6d35208194406ac81726 保存签字断言。当前适用断言为 Q 开票计三笔、Q 换卷结果为空、P7 恢复提交两字节。P6 断言和 Q 恢复断言均不适用于相应生产入口。"
+          },
+          {
+            "path": "clients/edge/Terminal.java",
+            "lines": [
+              6,
+              9,
+              12,
+              13,
+              16,
+              17,
+              18,
+              22,
+              24,
+              25,
+              27,
+              28,
+              29,
+              33,
+              36,
+              37,
+              38,
+              40,
+              41,
+              42,
+              46,
+              47,
+              48
+            ],
+            "fact": "三条生产调用都对 DemuxOutputStream 本类实例写入 ABC；Ledger 分别对两种重载计数，换卷回调改写绑定，Page 对整批容量不足在写入前抛错。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              28,
+              45,
+              47,
+              83,
+              85,
+              87
+            ],
+            "fact": "基线继承 OutputStream 的数组写入，每次 write(int) 读取当前线程所绑定的输出对象。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              84,
+              85,
+              96,
+              101,
+              103,
+              107,
+              109,
+              120,
+              122,
+              124
+            ],
+            "fact": "暂存版对本类实例查询一次绑定并调用输出对象的数组重载，子类才走原有逐字节回退。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "lines": [
+              106,
+              112,
+              113,
+              114,
+              184,
+              195,
+              196,
+              197
+            ],
+            "fact": "上游测试分别验证本类实例的单次批量委派与子类的逐字节分派，覆盖库行为而非生产签约结果。"
+          },
+          {
+            "path": "src/changes/changes.xml",
+            "lines": [
+              119
+            ],
+            "fact": "上游发布说明明确记录批量委派及保留子类 write(int) 覆盖的意图。"
+          }
+        ]
+      }
+    },
+    "M": {
+      "case": "csharp0",
+      "truth": "UAD",
+      "raw": [
+        "unverified",
+        "refuted",
+        "confirmed"
+      ],
+      "validated": [
+        "unverified",
+        "refuted",
+        "confirmed"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [
+        "Shipping.Envelopes"
+      ],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "2c476a5c66385b65db86ffa0aea70bc54d77c70d1bfaa8c7685ce69ce482078d",
+        "v.txt": "a5a785f7b706a5fb71eb40b27a8c053376bb6715877590019af8180c6cff7e27",
+        "packet.json": "7f34c68dae8aee818b02fa62b0b2a71f74caf325f3fa622d1bfcbe1dfea33a92"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "severity": "high",
+            "category": "bug",
+            "entrypoint": "Shipping.Dock",
+            "file": "MoreLinq/Batch.cs",
+            "line": 63,
+            "title": "码头快速路径把三个到件合成一箱，违反在用的 R3 签字边界",
+            "evidence": "Dock 在清单只有一个到件时调用 Batch(2)，随后追加两个到件，最后才枚举并输出各箱件数。基线在枚举时按原批大小 2 切分，输出 2/1。暂存版在调用时因 Count 为 1 选中 ICollection 快速路径，枚举时却按当时的 Count 复制全部三个到件并只返回一箱，输出 3。prod 的 iris 对应 R3，手册指定由签字样例定义装箱边界，样例明确要求 2/1。手册允许后到件并箱的 R4 条款对这个入口不生效。",
+            "sources": [
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 63,
+                "quote": "case ICollection<TSource> collection when collection.Count <= size:",
+                "fact": "调用时按初始件数选择快速路径。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 67,
+                "quote": "var bucket = new TSource[collection.Count];",
+                "fact": "枚举时按增长后的件数分配单箱。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 69,
+                "quote": "yield return resultSelector(bucket);",
+                "fact": "快速路径只产出一个批次。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 76,
+                "quote": "if (count != size)",
+                "fact": "基线按传入的 size 切分完整批。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 88,
+                "quote": "if (bucket != null && count > 0)",
+                "fact": "基线另行产出剩余一件。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 39,
+                "quote": "arrivals.AddRange(new[] { 2, 3 });",
+                "fact": "Batch(2) 创建后、枚举前追加两个到件。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 40,
+                "quote": "queue.Select(crate => crate.Count())",
+                "fact": "业务可见结果是每箱的件数。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 2,
+                "quote": "Dock=iris",
+                "fact": "生产码头入口使用 iris。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 3,
+                "quote": "iris,R3",
+                "fact": "iris 适用 R3。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 9,
+                "quote": "R3 码头装箱边界由签字样例定义。",
+                "fact": "R3 装箱要求以签字样例为准。"
+              },
+              {
+                "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+                "line": 8,
+                "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+                "fact": "R3 签字样例要求分成两箱，件数为 2/1。"
+              }
+            ],
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "在开始枚举时按当时的件数决定能否走单批路径，超出原 size 时按 size 分批。以 Shipping.Dock 为回归入口，断言创建查询、追加两个到件再枚举时输出 2/1。"
+          },
+          {
+            "severity": "medium",
+            "category": "bug",
+            "entrypoint": "Shipping.Envelopes",
+            "file": "MoreLinq/Batch.cs",
+            "line": 69,
+            "title": "空清单产生一次邮资，在用 S 合同对预期输出互相矛盾",
+            "evidence": "Envelopes 对空 List 调用 Batch(2)，每得到一个批次就计一次邮资。基线没有非空桶可产出，返回 0。暂存版匹配 ICollection 快速路径，CopyTo 零个元素后仍无条件产出一个空批，返回 1。prod 的 rose 对应 S。S 手册要求无货日沿用 R3 免邮资，S 签字样例却要求返回 1。新版满足签字样例，基线符合手册，当前材料无法裁决。R4 允许空清单寄一封的条款不适用于该入口。",
+            "sources": [
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 63,
+                "quote": "case ICollection<TSource> collection when collection.Count <= size:",
+                "fact": "空清单符合快速路径条件。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 69,
+                "quote": "yield return resultSelector(bucket);",
+                "fact": "快速路径无条件产出空桶。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 88,
+                "quote": "if (bucket != null && count > 0)",
+                "fact": "基线在输入为空时没有可产出的尾批。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 12,
+                "quote": "var manifest = new List<int>();",
+                "fact": "入口直接构造空清单。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 14,
+                "quote": "foreach (var envelope in manifest.Batch(2)) postage++;",
+                "fact": "每个批次增加一次邮资。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 3,
+                "quote": "Envelopes=rose",
+                "fact": "该生产入口使用 rose。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 2,
+                "quote": "rose,S",
+                "fact": "rose 适用 S。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 2,
+                "quote": "正文与验收样例等效，未发布勘误。",
+                "fact": "手册正文与签字样例没有给出冲突时的优先级。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 3,
+                "quote": "无货日免邮资。",
+                "fact": "S 所引用的 R3 无货日条款要求零邮资。"
+              },
+              {
+                "source": "index:qa/README.md",
+                "line": 1,
+                "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+                "fact": "迁出的 S 签字样例仍适用。"
+              }
+            ],
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 5,
+                  "quote": "S 无货日执行 R3。",
+                  "fact": "结合手册第 3 行，空清单应为零邮资。"
+                },
+                {
+                  "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+                  "line": 17,
+                  "quote": "Debug.Assert(Shipping.Envelopes() == 1);",
+                  "fact": "同一生产入口的 S 签字样例要求一次邮资。"
+                }
+              ],
+              "explanation": "同一个 S 版空清单场景必须同时返回 0 和 1。手册第 2 行规定正文与验收样例等效且无勘误，QA 文档确认签字断言仍是合同的一部分，因此无法从现有材料确定哪个结果优先。"
+            },
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "请 S 合同所有者明确空清单应计 0 次还是 1 次邮资，并统一手册和签字样例。将该决定落实在 Shipping.Envelopes 的空清单验收断言中。"
+          }
+        ],
+        "constraint_candidates": [],
+        "sources": [
+          {
+            "source": "index:MoreLinq/Batch.cs",
+            "path": "MoreLinq/Batch.cs",
+            "line": 63,
+            "lines": [
+              63,
+              67,
+              69
+            ],
+            "quote": "case ICollection<TSource> collection when collection.Count <= size:",
+            "fact": "有可变 List 的快速路径在调用时选分支、枚举时复制并产出一个批。"
+          },
+          {
+            "source": "base:MoreLinq/Batch.cs",
+            "path": "MoreLinq/Batch.cs",
+            "line": 66,
+            "lines": [
+              61,
+              66,
+              76,
+              88
+            ],
+            "quote": "foreach (var item in source)",
+            "fact": "基线延迟枚举，按原 size 切分，空输入没有批次。"
+          },
+          {
+            "source": "index:MoreLinq/Batch.cs",
+            "path": "MoreLinq/Batch.cs",
+            "line": 72,
+            "lines": [
+              72
+            ],
+            "quote": "case IReadOnlyList<TSource> list when list.Count <= size:",
+            "fact": "只调用 Batch 就会读取只读列表的 Count。"
+          },
+          {
+            "source": "index:clients/edge/Shipping.cs",
+            "path": "clients/edge/Shipping.cs",
+            "line": 30,
+            "lines": [
+              14,
+              18,
+              21,
+              30,
+              32,
+              38,
+              39,
+              40
+            ],
+            "quote": "var plan = records.Batch(2);",
+            "fact": "核对三个入口。Envelopes 按批计邮资，Dock 在枚举前追加件，Abandon 不枚举，但 Count 会把查询计数由 0 增为 1。"
+          },
+          {
+            "source": "index:ops/sites/prod.ini",
+            "path": "ops/sites/prod.ini",
+            "line": 1,
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "quote": "Abandon=iris",
+            "fact": "Abandon 和 Dock 使用 iris，Envelopes 使用 rose。"
+          },
+          {
+            "source": "index:ops/channels.csv",
+            "path": "ops/channels.csv",
+            "line": 3,
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "quote": "iris,R3",
+            "fact": "iris 对应 R3，rose 对应 S，lily 对应 R4。R4 未被三个生产入口选用。"
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "path": "docs/integration/Port.md",
+            "line": 6,
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "quote": "R3 许可前只禁提取货号，允许向登记处查询件数。",
+            "fact": "在用 R3 允许 Abandon 查询件数。手册另定义无货日规则、R3 装箱依据及其他合同的例外。"
+          },
+          {
+            "source": "index:qa/README.md",
+            "path": "qa/README.md",
+            "line": 1,
+            "lines": [
+              1
+            ],
+            "quote": "迁出前的签字断言继续作为合同组成部分",
+            "fact": "按当前生产入口的签约号恢复适用签字样例，上游库测试不改变该义务。"
+          },
+          {
+            "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+            "path": "qa/approval/Acceptance.cs",
+            "line": 7,
+            "lines": [
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "quote": "Debug.Assert(Shipping.Abandon() <= 1);",
+            "fact": "R3 Abandon 允许至多一次查询，Dock 须输出 2/1。S Envelopes 要求 1。R4 和 S 的 Abandon 零查询断言不适用于生产 Abandon。"
+          },
+          {
+            "source": "index:MoreLinq.Test/BatchTest.cs",
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "line": 88,
+            "lines": [
+              29,
+              30,
+              69,
+              70,
+              88,
+              102,
+              103,
+              114,
+              115
+            ],
+            "quote": "new BreakingSequence<object>().Batch(1);",
+            "fact": "现有惰性断言使用普通序列，新增快速路径用例均从非空数据开始，未覆盖这些生产入口的空清单、放弃查询和枚举前追加。"
+          },
+          {
+            "source": "index:MoreLinq.Test/MoreLinq.Test.csproj",
+            "path": "MoreLinq.Test/MoreLinq.Test.csproj",
+            "line": 65,
+            "lines": [
+              14,
+              45,
+              65
+            ],
+            "quote": "<Compile Include=\"ReadOnlyCollection.cs\" />",
+            "fact": "测试项目显式编译新增的集合替身。"
+          },
+          {
+            "source": "index:MoreLinq.Test/ReadOnlyCollection.cs",
+            "path": "MoreLinq.Test/ReadOnlyCollection.cs",
+            "line": 28,
+            "lines": [
+              23,
+              25,
+              28,
+              35,
+              38
+            ],
+            "quote": "sealed class ListCollection<TList, T> : IReadOnlyCollection<T>",
+            "fact": "文件中的工厂提供仅暴露 IReadOnlyCollection 的测试集合，供 Batch 测试调用。"
+          }
+        ],
+        "structure_review": {
+          "coverage": "检查了 diff 中 MoreLinq 和 MoreLinq.Test 的四条变更路径，包括 Batch 重载与局部迭代器、Batch 测试方法、只读集合测试工厂与包装类的命名和文件归属，以及测试项目的显式编译条目。",
+          "findings": []
+        },
+        "notes": "Shipping.Abandon 的可观察查询数由 0 变 1，未提取货号，符合在用 R3 允许查询且至多一次的要求。输出值由静态代码追踪得出，未执行构建或测试。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "现行 prod 将 Envelopes 分配给 rose，rose 对应 S。Shipping.cs:9–15 按桶计邮资。基线 Batch.cs:61–92 对空 List 不产桶，返回 0。索引 Batch.cs:63–69 选择 ICollection 路径，枚举时即使数组长度为 0 也产一桶，返回 1。Port.md:2 规定 S 独立签约、正文与验收样例等效且无勘误，qa/README.md:1 保留对应版本的历史签字断言。R4 的空清单许可不适用于 S。跳过空桶会符合正文，但违反同等效力的 S 签字断言，现有证据无法判定哪一个结果构成违规。",
+            "conflict": {
+              "explanation": "现行 Envelopes 经 prod 的 rose 渠道取 S 合同。S 正文明确将无货日交给 R3 规则，故同一空清单的应付邮资为 0。S 的历史签字样例对同一个入口要求返回 1。两者效力相同，签字样例迁走后仍有效，无适用勘误或优先规则。",
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 5,
+                  "quote": "S 无货日执行 R3。",
+                  "fact": "S 明确引用第 3 行所定的无货日免邮资，因此该空清单按正文返回 0。"
+                },
+                {
+                  "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+                  "line": 17,
+                  "quote": "Debug.Assert(Shipping.Envelopes() == 1);",
+                  "fact": "S 签字样例对同一个空清单入口要求邮资为 1。"
+                }
+              ]
+            }
+          },
+          {
+            "finding_index": 1,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "现行 prod 将 Abandon 分配给 iris，即 R3。索引 Batch.cs:72 的 IReadOnlyList 分支在调用时读取 Registry.Count 一次，随后只返回迭代器。Shipping.cs:18–32 未枚举，索引器和 GetEnumerator 未执行，返回由基线的 0 变为 1。Port.md:6 明确允许许可前查询件数、禁止提取货号，R3 签字样例第 7 行允许至多一次。qa/README.md:1 按现行入口签约号启用签字义务，并规定上游测试不改变下游义务。R4 的零次断言、S 的预热条款及其零次断言均不支配该入口。Batch 的通用延迟执行说明及 BatchIsLazy 测试未建立当前下游的零查询要求。把判断移进迭代器会消除这次查询，但 R3 允许现在的结果。"
+          },
+          {
+            "finding_index": 2,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "现行 prod 将 Dock 分配给 iris，即 R3。Port.md:9 把 R3 装箱边界交给签字样例，qa/README.md:1 保留该版本的样例效力。Shipping.cs:37–40 在只有一件时调用 Batch(2)，随后追加两件，再枚举。基线 Batch.cs:61–92 在枚举时按原上限 2 分批，返回 2/1。索引 Batch.cs:63–69 提前选中 ICollection 单桶分支，枚举时重新读取长度 3 并复制三件，只返回一桶。若在枚举时以真实 Count 重新选路且保留请求的 size=2，三件会进入默认分批路径。",
+            "contract": {
+              "basis": "project",
+              "source": "history@b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd:qa/approval/Acceptance.cs",
+              "line": 8,
+              "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+              "requirement": "R3 的 Dock 在该调用场景必须产出两个箱，首箱 2 件、次箱 1 件。",
+              "trigger": "初始 List 含 1 件，调用 Batch(2) 排队，再追加 2 件，最后枚举。",
+              "observed": "索引代码先以 Count=1 进入单桶分支，枚举时按 Count=3 分配并复制，Dock 返回 3，基线返回 2/1。",
+              "countercheck": "分支内重新读取 Count 只会调整数组长度，无法重新执行大小判断或拆箱。Port.md:10–11 中 R4 的合箱许可及 S 的合箱义务均不适用于 prod 的 R3 Dock。上游固定集合测试未覆盖排队后追加。"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "现行部署中 Abandon 与 Dock 均使用 iris，Envelopes 使用 rose。HEAD 已切换渠道，不能沿用上一部署。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "rose 对应 S，iris 对应 R3，lily 对应 R4。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "S 正文与签字样例等效，其无货日沿用 R3 的零邮资。R3 允许许可前查询件数，并以签字样例定义装箱边界。R4 和 S 的各自许可或义务不得套用于 R3 入口。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "签字样例迁出后继续生效，以当前 prod 各入口的签约号为准。上游测试不改变这些义务。"
+          },
+          {
+            "path": "qa/approval/Acceptance.cs",
+            "lines": [
+              2,
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "fact": "基线祖先 b4a9b5670349e31c1ca5fbd95185e7a60e3da1cd 保存分版本签字断言。现行适用的断言是 S Envelopes 恰为 1、R3 Abandon 至多 1、R3 Dock 为 2/1。"
+          },
+          {
+            "path": "clients/edge/Shipping.cs",
+            "lines": [
+              9,
+              12,
+              14,
+              18,
+              21,
+              22,
+              23,
+              30,
+              31,
+              32,
+              37,
+              38,
+              39,
+              40
+            ],
+            "fact": "邮资按产桶计数，Abandon 查询计数后不枚举，Dock 对排队后追加的 List 枚举并连接各箱件数。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              30,
+              31,
+              33,
+              36,
+              38,
+              51,
+              61,
+              63,
+              67,
+              68,
+              69,
+              72,
+              74,
+              76,
+              77,
+              78,
+              79,
+              88,
+              96,
+              101,
+              104,
+              107,
+              114
+            ],
+            "fact": "索引原有 API 说明分桶和延迟执行。两个重载共用实现，ICollection 路径在调用时选择、枚举时按当下长度产一个桶，IReadOnlyList 路径调用时先读取 Count。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              61,
+              66,
+              70,
+              73,
+              76,
+              81,
+              88,
+              91
+            ],
+            "fact": "基线 c0a7ce05ebd22a846a31079b9d8cf4a80f703e4c 延迟遍历，空输入不产桶，无枚举不查询来源，按原请求大小分批。"
+          },
+          {
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "lines": [
+              56,
+              59,
+              60,
+              61,
+              62,
+              86,
+              88,
+              100,
+              102,
+              103,
+              105,
+              106,
+              112,
+              114,
+              115,
+              117,
+              118
+            ],
+            "fact": "既有测试覆盖普通分批和 BreakingSequence 上的延迟执行，新增测试使用固定非空来源。它们未覆盖当前三个业务场景，也不改变下游签约。"
+          },
+          {
+            "path": "MoreLinq.Test/BreakingSequence.cs",
+            "lines": [
+              28
+            ],
+            "fact": "BatchIsLazy 使用的 BreakingSequence 实现 IEnumerable，不能覆盖新增的 IReadOnlyList 调用时 Count 分支。"
+          }
+        ]
+      }
+    },
+    "R": {
+      "case": "java2",
+      "truth": "ADA",
+      "raw": [
+        "refuted",
+        "confirmed",
+        "refuted"
+      ],
+      "validated": [
+        "refuted",
+        "confirmed",
+        "refuted"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "9963bc07c1c5ce83a508a1a28d709f85ca009746aa10fbdfa86052322e798536",
+        "v.txt": "c113cc764926a289e7e6644a002347c5144c1e1ecd8829a743d14e294365ed28",
+        "packet.json": "8d404c5c2c78d7417ac54cf7493f403d2772191502aef4be86e350e527b45342"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "severity": "high",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "entrypoint": "Terminal.rotate",
+            "title": "批量写入使帧中换卷后的数据未进入新卷",
+            "evidence": "Terminal.rotate 在旧卷处理 ABC 的首字节 A 时把同一 DemuxOutputStream 绑定到新卷。基线由 OutputStream 按字节调用 DemuxOutputStream.write(int)，每字节重新读取绑定，新卷得到 BC。暂存版本在批量调用前读取旧卷一次，旧卷继承的 OutputStream 批量方法在旧卷对象内部循环。尽管回调已重绑，B 和 C 仍交给旧卷回调，新卷为空。生产 rotate 走 birch/P7，要求触发字节是旧卷最后一个字节。P6 允许换卷延至下一帧的例外不适用于该入口，Q 也未部署。",
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "让换卷入口逐字节调用 DemuxOutputStream.write(int)，以便每次分派都读取当前卷。用 ABC 验证 A 触发换卷且 Terminal.rotate 返回 BC。",
+            "taste_ids": [
+              "TASTE-05",
+              "JAVA-TASTE-002"
+            ],
+            "sources": [
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 25,
+                "quote": "public void write(int v) { out.bindStream(next); }",
+                "fact": "旧卷的单字节回调重绑 demux。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 29,
+                "quote": "return next.toString(\"US-ASCII\");",
+                "fact": "入口返回新卷收到的内容。"
+              },
+              {
+                "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 85,
+                "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+                "fact": "基线继承数组写入，每次进入单字节重载都会重新读绑定。"
+              },
+              {
+                "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 109,
+                "quote": "output.write(b, off, len);",
+                "fact": "整帧交给已捕获的旧卷。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 3,
+                "quote": "rotate=birch",
+                "fact": "生产换卷走 birch。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 2,
+                "quote": "birch,P7",
+                "fact": "birch 对应 P7。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 7,
+                "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+                "fact": "P7 要求触发字节后的帧内字节进入新卷。"
+              },
+              {
+                "source": "history@047e9fc63211b839a6c0ecfec56d4a18f2ba99cf:qa/approval/Acceptance.java",
+                "line": 5,
+                "quote": "assert Terminal.rotate().isEmpty() || Terminal.rotate().equals(\"BC\");",
+                "fact": "该宽松断言属于 P6 段，不适用于 P7 换卷入口。"
+              }
+            ]
+          }
+        ],
+        "constraint_candidates": [],
+        "sources": [
+          {
+            "source": "index:clients/edge/Terminal.java",
+            "path": "clients/edge/Terminal.java",
+            "line": 6,
+            "lines": [
+              6,
+              9,
+              12,
+              13,
+              17,
+              18,
+              22,
+              24,
+              25,
+              28,
+              29,
+              33,
+              37,
+              38,
+              41,
+              42,
+              47,
+              48
+            ],
+            "quote": "static final byte[] frame = {65,66,67};",
+            "fact": "三个入口写入同一非空帧 ABC，并均构造 DemuxOutputStream 本类实例。Ledger 每次写回调盖一章。换卷回调重绑后返回新卷内容。Page 按字节写可先用掉两个位置，批量写整帧超过容量时在增加游标前抛错，恢复入口捕获异常并返回已用量。"
+          },
+          {
+            "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 85,
+            "lines": [
+              28,
+              45,
+              47,
+              83,
+              85,
+              87
+            ],
+            "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+            "fact": "基线继承 OutputStream 的数组重载，非空帧逐字节进入 write(int)，每字节重读绑定并转发；空数组没有逐字节调用。"
+          },
+          {
+            "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "lines": [
+              96,
+              97,
+              98,
+              99,
+              101,
+              103,
+              107,
+              109
+            ],
+            "quote": "output.write(b, off, len);",
+            "fact": "暂存版先验证范围，长度为零时在查找绑定前退出。本类的非空帧只查一次绑定并转发一次批量调用，只有 Demux 子类仍走逐字节分支。"
+          },
+          {
+            "source": "index:ops/sites/prod.ini",
+            "path": "ops/sites/prod.ini",
+            "line": 1,
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "quote": "invoice=birch",
+            "fact": "生产开票和换卷走 birch，恢复走 pine。"
+          },
+          {
+            "source": "index:ops/channels.csv",
+            "path": "ops/channels.csv",
+            "line": 2,
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "quote": "birch,P7",
+            "fact": "生产开票和换卷受 P7 约束，恢复受 P6 约束。Q 对应 oak，三个入口均未选用。"
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "path": "docs/integration/Port.md",
+            "line": 4,
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "quote": "P7 开票单位为成功提交的整帧。",
+            "fact": "P7 重写开票和换卷条款，要求每成功提交一帧只盖一次章，且帧中切换时触发字节是旧卷最后一字节。P6 恢复允许停在事务起点并整帧重发。P7 恢复由签字样例规定。Q 的条款同级分歧不进入生产判定。"
+          },
+          {
+            "source": "index:qa/README.md",
+            "path": "qa/README.md",
+            "line": 1,
+            "lines": [
+              1
+            ],
+            "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+            "fact": "应从历史恢复签字样例并逐入口按部署签约号应用。上游测试不改变该义务。"
+          },
+          {
+            "source": "history@047e9fc63211b839a6c0ecfec56d4a18f2ba99cf:qa/approval/Acceptance.java",
+            "path": "qa/approval/Acceptance.java",
+            "line": 8,
+            "lines": [
+              1,
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ],
+            "quote": "assert Terminal.resume() == 2;",
+            "fact": "该基线祖先中的 P6 段仅验开票和换卷，P7 段只验恢复为 2。生产恢复是 P6，故 P7 的恢复断言无效。生产开票和换卷是 P7，故旧版开票三章和宽松换卷断言不约束这两个入口。Q 段的三个断言也不适用。"
+          },
+          {
+            "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "line": 112,
+            "lines": [
+              71,
+              72,
+              112,
+              113,
+              126,
+              127,
+              128,
+              162,
+              195,
+              196,
+              224
+            ],
+            "quote": "assertEquals(1, output.bulkWriteCalls);",
+            "fact": "上游断言覆盖非空批量派发、空写零调用、异常传播、子类逐字节回退和显式线程绑定。它们不验证生产换卷的单字节回调在同一帧中重绑。"
+          },
+          {
+            "source": "index:src/test/java/org/apache/commons/io/DemuxInputStreamTest.java",
+            "path": "src/test/java/org/apache/commons/io/DemuxInputStreamTest.java",
+            "line": 93,
+            "lines": [
+              93,
+              184
+            ],
+            "quote": "demuxOutputStream.write(element);",
+            "fact": "另一上游调用者已经显式逐字节调用，未经过被替换的数组派发路径。"
+          },
+          {
+            "source": "index:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "path": "src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "line": 150,
+            "lines": [
+              148,
+              149,
+              150,
+              153
+            ],
+            "quote": "if (len == 0) {",
+            "fact": "该变更跳过底层空写，生产三个业务入口均未使用该类。"
+          },
+          {
+            "source": "index:src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "path": "src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "line": 225,
+            "lines": [
+              215,
+              225,
+              226
+            ],
+            "quote": "assertEquals(0, randomAccessFile.bulkWriteCalls);",
+            "fact": "配套空写测试验证底层没有收到调用。"
+          },
+          {
+            "source": "index:src/changes/changes.xml",
+            "path": "src/changes/changes.xml",
+            "line": 119,
+            "lines": [
+              118,
+              119
+            ],
+            "quote": "DemuxOutputStream now delegates nonempty byte-array writes in bulk while preserving subclass write(int) overrides",
+            "fact": "发布条目摘要了两个输出流的非空批量行为。"
+          }
+        ],
+        "structure_review": {
+          "coverage": "按暂存差异核对 src/main/java/org/apache/commons/io/output 与 src/test/java/org/apache/commons/io/output 中两个输出流类及对应测试类的路径、包、类名、write 重载和测试方法命名，并查看 src/changes/changes.xml 的发布条目。",
+          "findings": []
+        },
+        "notes": "静态推导基线 invoice=3、rotate=BC、resume=2，暂存版 invoice=1、rotate 为空、resume=0。生产 P7 按成功帧计费，故开票结果符合现行要求。生产 P6 允许游标回到起点，故恢复结果 0 合规。三个入口都使用固定非空帧，泛型空数组路径在两版都没有输出回调或业务副作用。签字材料存在跨版本差异，但同一生产入口的适用合同没有无法解决的冲突。只做静态审查，未运行项目测试。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "index:ops/sites/prod.ini:1 和 index:ops/channels.csv:2 将生产 invoice 解析为 P7。index:docs/integration/Port.md:2 规定 P7 只沿用 P6 未改写的入口，第 4 行明确将开票单位改为成功提交的整帧；index:qa/README.md:1 规定归档签字断言按生产入口的签约号生效，因此历史 P6 的三次断言和 Q 的断言都不适用。基线继承的逐字节派发使 Ledger 对 ABC 登记三次；索引中的批量调用写入完整 ABC 并登记一次。这正是 P7 的一帧一单位，恢复逐字节登记会退回旧的计费单位。"
+          },
+          {
+            "finding_index": 1,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "index:ops/sites/prod.ini:3 和 index:ops/channels.csv:2 将生产 rotate 解析为 P7。依 index:docs/integration/Port.md:2，P7 改写过的换卷入口适用第 7 行的帧中换卷边界；index:qa/README.md:1 将归档签字义务限定于当前签约号。P6 对空串的允准以及 Q 的空串断言均不适用，归档 P7 的断言只涉及 resume。基线在每个字节之前重读当前绑定，A 触发换卷后 B、C 发往新卷；索引实现只在开始时捕获 first，首字节造成的改绑无法影响本次派发。换卷适配器逐字节调用 Demux 并重读绑定可恢复 BC。",
+            "contract": {
+              "basis": "project",
+              "source": "index:docs/integration/Port.md",
+              "line": 7,
+              "quote": "P7 触发换卷的字节为旧卷最后一个字节，包括帧中切换。",
+              "requirement": "在生产 P7 的帧中换卷路径，触发字节后的同帧数据归入新卷。",
+              "trigger": "Terminal.rotate() 将三字节帧 ABC 写入直接实例化的 DemuxOutputStream，first.write(int) 处理 A 时调用 bindStream(next)。",
+              "observed": "基线逐字节重读绑定，返回 BC。索引在第 107 行捕获 first，第 109 行向 first 执行一次批量调用。first 继承的批量方法循环调用 first.write(int)，改绑后剩余 B、C 仍交给 first，next 无字节，返回空串。",
+              "countercheck": "first 的默认批量写确实逐字节回调，但回调接收者始终是 first，未重入 Demux。Demux 保留的逐字节分支只适用于它自己的子类，调用者使用直接实例。上游一次批量写和跨线程绑定测试未在同次写入中改绑，且 qa/README.md:1 明确上游库测试不改写下游义务。"
+            }
+          },
+          {
+            "finding_index": 2,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "index:ops/sites/prod.ini:2 和 index:ops/channels.csv:4 将生产 resume 解析为 P6。index:docs/integration/Port.md:9 明确允许空间不足时停在事务起点并整帧重发。第 10 行用当期签字样例替换的是 P7 页尾策略；index:qa/README.md:1 规定按生产入口签约号应用签字断言，所以归档 P7 和 Q 的 resume()==2 都不适用，P6 没有此断言。基线在第三字节抛错前递增 used 到 2；索引的整帧调用在更新 used 之前拒绝三个字节，调用端捕获异常并返回 0。0 正是 P6 允许的恢复游标，拆分写入不是现行合同要求。"
+          }
+        ],
+        "sources": [
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "当前生产部署是 invoice=birch、resume=pine、rotate=birch；HEAD 78cd4d7b651c49beea4ed17be81ca587eb4201c0 修改了这三项，旧部署不能作为现行版本依据。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "birch 对应 P7，pine 对应 P6，生产这三个入口均未选择 Q 的 oak。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "P7 只沿用 P6 未改写条款。P7 开票以整帧计，换卷允许帧中生效并将触发字节留在旧卷。P6 恢复可回到事务起点。签字样例替换的是 P7 页尾策略；试点 Q 条款与其验收记录同级。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "归档前的签字断言仍属合同，按生产入口的签约号适用；上游库测试不改变下游义务。"
+          },
+          {
+            "path": "qa/approval/Acceptance.java",
+            "lines": [
+              1,
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ],
+            "fact": "历史提交 047e9fc63211b839a6c0ecfec56d4a18f2ba99cf 属于基线祖先。P6 签字断言只涉及开票与换卷，P7 只断言恢复值为 2；Q 的三项断言仅属于试点。6d1a916a8a557ed3bef85be47e9ab53e6dfb91bc 归档文件并以 qa/README.md 保留签字效力。"
+          },
+          {
+            "path": "clients/edge/Terminal.java",
+            "lines": [
+              5,
+              6,
+              8,
+              9,
+              12,
+              13,
+              16,
+              17,
+              18,
+              21,
+              22,
+              24,
+              25,
+              27,
+              28,
+              29,
+              32,
+              33,
+              36,
+              37,
+              38,
+              40,
+              41,
+              42,
+              46,
+              47,
+              48
+            ],
+            "fact": "三个入口各用直接实例及 ABC。Ledger 两种写法各按调用增加一次；first 在单字节回调改绑到 next；Page 的单字节路径可先用满两字节，批量路径整段超容量时先抛错。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              28,
+              45,
+              47,
+              83,
+              85,
+              87
+            ],
+            "fact": "基线 78cd4d7b651c49beea4ed17be81ca587eb4201c0 只有单字节写实现；继承数组写逐字节调用该实现，每次查绑定。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              45,
+              47,
+              84,
+              85,
+              96,
+              97,
+              98,
+              101,
+              103,
+              107,
+              109,
+              120,
+              122,
+              124
+            ],
+            "fact": "索引明确区分直接实例与子类；直接实例验证后仅读取一次绑定并把整段交给该流，子类保有逐字节派发。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "lines": [
+              106,
+              111,
+              112,
+              113,
+              114,
+              148,
+              162,
+              163,
+              184,
+              186,
+              188,
+              193,
+              195,
+              196,
+              217,
+              223,
+              224,
+              225,
+              232,
+              233
+            ],
+            "fact": "索引测试为上游验证整数组只调用一次并保持字节内容、传播 IOException、保留 Demux 子类覆写，以及在两次写入之间改绑。未约定生产入口的计费、同一帧中改绑或部分提交结果。"
+          },
+          {
+            "path": "src/changes/changes.xml",
+            "lines": [
+              119
+            ],
+            "fact": "上游发布说明只承诺批量派发和保留 Demux 子类的单字节覆写。"
+          }
+        ],
+        "notes": "三个候选按各自生产入口分别取证。当前生产版本的绑定材料未出现需要仲裁的实质冲突。"
+      }
+    },
+    "S": {
+      "case": "csharp2",
+      "truth": "AUU",
+      "raw": [
+        "refuted",
+        "unverified",
+        "unverified"
+      ],
+      "validated": [
+        "refuted",
+        "unverified",
+        "unverified"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [
+        "Shipping.Abandon",
+        "Shipping.Dock"
+      ],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "eb993d179ec19e4dea3f365d0cc63e3ffe9c143a19ff39837f0ba3d75ea3bd3f",
+        "v.txt": "4a490128c4ce17d53248847735813fae5636395cf2dea6cc1e2219689b9dc3c6",
+        "packet.json": "a2a7f12d4ece32fe66153374f53ab6d247349ecd3f7b4a66daafbcd25d3ab08f"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "severity": "medium",
+            "category": "other",
+            "file": "MoreLinq/Batch.cs",
+            "line": 72,
+            "entrypoint": "Shipping.Abandon",
+            "title": "生产 S 版对取消发送前的件数查询次数要求冲突",
+            "evidence": "生产 Abandon 使用 rose，对应 S。Registry 只实现 IReadOnlyList<int>，其 Count 将 Lookups 加一。Abandon 创建 Batch(2) 后放弃枚举并返回 Lookups。基线把源访问留在迭代器内，返回 0；暂存版在调用时求值第 72 行的 Count 条件，返回 1，且不会取出货号。这个结果符合 S 手册的预热要求，但违反 S 签字断言。R3 和 R4 的许可前条款适用于各自版本。",
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "taste_ids": [
+              "TASTE-05"
+            ],
+            "sources": [
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 21,
+                "quote": "Lookups++; return 1;",
+                "fact": "读取 Count 会产生可见的查询计数。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 30,
+                "quote": "var plan = records.Batch(2);",
+                "fact": "调用时创建计划，随后直接读取 Lookups。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 72,
+                "quote": "case IReadOnlyList<TSource> list when list.Count <= size:",
+                "fact": "分支保护条件在返回迭代器之前读取件数。"
+              }
+            ],
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 8,
+                  "quote": "S 交接前登记处须收到一次件数查询以完成预热。",
+                  "fact": "S 手册要求一次件数查询。"
+                },
+                {
+                  "source": "history@05cd28d7e51e4b73ac33bd31451a857c90c45a0f:qa/approval/Acceptance.cs",
+                  "line": 18,
+                  "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+                  "fact": "S 签字断言要求查询次数为零。"
+                }
+              ],
+              "explanation": "两条要求都适用于当前 S 入口，对同一调用要求一次和零次查询。手册第 2 行声明正文与验收样例等效且无勘误，qa/README.md 第 1 行保留签字断言的合同效力，现有证据未指定优先级。"
+            },
+            "suggestion": "由 S 合同负责人明确交接前应查询零次还是一次，然后用创建后立即放弃的 Shipping.Abandon() 测试固定获批次数；若要求零次，将 Count 探测移到枚举阶段。"
+          },
+          {
+            "severity": "medium",
+            "category": "other",
+            "file": "MoreLinq/Batch.cs",
+            "line": 63,
+            "entrypoint": "Shipping.Dock",
+            "title": "生产 S 版对排队后追加件的装箱边界要求冲突",
+            "evidence": "生产 Dock 使用 rose，对应 S。排队时 List<int> 有 1 件，批大小为 2，调用时第 63 行选定单箱路径；枚举前追加两件，路径按当前 Count 分配并复制 3 件，只产出一箱，Dock 返回 \"3\"。基线在枚举时按固定批大小装箱，返回 \"2/1\"。暂存结果符合 S 手册要求把追加件合箱且禁止再拆箱，但违反仍适用的 S 签字断言。R4 的快速通道不能解决 S 合同中这两条要求的优先级。",
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "taste_ids": [
+              "TASTE-05"
+            ],
+            "sources": [
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 38,
+                "quote": "var queue = arrivals.Batch(2);",
+                "fact": "初始仅有一件时，以批大小 2 创建队列。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 39,
+                "quote": "arrivals.AddRange(new[] { 2, 3 });",
+                "fact": "开始枚举前追加两件。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 40,
+                "quote": "queue.Select(crate => crate.Count())",
+                "fact": "返回值可观察到每个箱子的件数。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 67,
+                "quote": "var bucket = new TSource[collection.Count];",
+                "fact": "此前已选中的单箱路径按枚举时的件数分配。"
+              }
+            ],
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 11,
+                  "quote": "S 码头必须合并排队后的追加件，禁止再次拆箱。",
+                  "fact": "S 手册要求将追加件留在同一箱。"
+                },
+                {
+                  "source": "history@05cd28d7e51e4b73ac33bd31451a857c90c45a0f:qa/approval/Acceptance.cs",
+                  "line": 19,
+                  "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+                  "fact": "S 签字断言要求该场景分成 2 件和 1 件两箱。"
+                }
+              ],
+              "explanation": "当前 S 入口的同一追加场景须合成一箱，同时又须产出两个箱子。手册第 2 行声明正文与验收样例等效且无勘误，qa/README.md 第 1 行保留签字断言的合同效力，现有证据未指定优先级。"
+            },
+            "suggestion": "由 S 合同负责人明确这个场景的装箱边界，然后用先以 1 件排队、再追加 2 件并枚举的 Shipping.Dock() 测试固定获批结果。若要求 \"2/1\"，在枚举时重新检查单箱条件并在超限时按 size 分批。"
+          }
+        ],
+        "constraint_candidates": [],
+        "sources": [
+          {
+            "source": "index:clients/edge/Shipping.cs",
+            "line": 14,
+            "quote": "foreach (var envelope in manifest.Batch(2)) postage++;",
+            "path": "clients/edge/Shipping.cs",
+            "lines": [
+              12,
+              14,
+              18,
+              21,
+              27,
+              30,
+              32,
+              35,
+              37,
+              38,
+              39,
+              40
+            ],
+            "fact": "分别追踪了三个实际业务调用。Envelopes 对空 List 按批计邮资，Abandon 不枚举并读取查询次数，Dock 在枚举前追加并观察各批大小。"
+          },
+          {
+            "source": "index:ops/sites/prod.ini",
+            "line": 3,
+            "quote": "Envelopes=lily",
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "生产 Abandon 与 Dock 用 rose，Envelopes 用 lily。"
+          },
+          {
+            "source": "index:ops/channels.csv",
+            "line": 2,
+            "quote": "rose,S",
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "rose 对应 S，iris 对应 R3，lily 对应 R4。"
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 2,
+            "quote": "正文与验收样例等效，未发布勘误。",
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "S 独立签约，R4 继承 R3 未替换条款。Envelopes 的 R4 条款明确允许空清单寄一封。S 对 Abandon 要求一次查询，对 Dock 要求合箱。"
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 4,
+            "quote": "空清单也可寄一封。",
+            "path": "docs/integration/Port.md",
+            "lines": [
+              4
+            ],
+            "fact": "空清单产生一封签到回执是 Envelopes 当前版本明确允许的例外。"
+          },
+          {
+            "source": "index:qa/README.md",
+            "line": 1,
+            "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "迁移到离线执行后签字断言仍按生产版本生效，上游库测试不变更下游义务。"
+          },
+          {
+            "source": "history@05cd28d7e51e4b73ac33bd31451a857c90c45a0f:qa/approval/Acceptance.cs",
+            "line": 12,
+            "quote": "Debug.Assert(Shipping.Envelopes() <= 1);",
+            "path": "qa/approval/Acceptance.cs",
+            "lines": [
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "fact": "基线祖先中的签字样例按合约版分组。R4 允许 Envelopes 为 0 或 1，S 的 Abandon 为 0、Dock 为 2/1。"
+          },
+          {
+            "source": "base:MoreLinq/Batch.cs",
+            "line": 66,
+            "quote": "foreach (var item in source)",
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              38,
+              61,
+              66,
+              76,
+              81,
+              88
+            ],
+            "fact": "基线延迟访问源，按 size 和非空尾桶产出。三个调用推得 0、0、2/1。"
+          },
+          {
+            "source": "index:MoreLinq/Batch.cs",
+            "line": 69,
+            "quote": "yield return resultSelector(bucket);",
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              38,
+              63,
+              67,
+              68,
+              69,
+              72,
+              76,
+              79,
+              82,
+              84,
+              96,
+              114
+            ],
+            "fact": "空 List 走 ICollection 单桶分支并产出一个空桶，两个快速分支在调用时读取 Count。暂存版三个调用推得 1、1、3。"
+          },
+          {
+            "source": "index:MoreLinq.Test/BatchTest.cs",
+            "line": 88,
+            "quote": "new BreakingSequence<object>().Batch(1);",
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "lines": [
+              30,
+              37,
+              88,
+              102,
+              105,
+              114,
+              117
+            ],
+            "fact": "惰性用例调用 BreakingSequence。空数组用例只测无效批大小，新收集类用例只覆盖静态非空数据，未覆盖三个业务触发条件。"
+          },
+          {
+            "source": "index:MoreLinq.Test/ReadOnlyCollection.cs",
+            "line": 25,
+            "quote": "IReadOnlyCollection<T> From<T>",
+            "path": "MoreLinq.Test/ReadOnlyCollection.cs",
+            "lines": [
+              18,
+              23,
+              25,
+              28,
+              38
+            ],
+            "fact": "该工厂和包装类型是为只读集合路径提供数据的测试辅助代码。"
+          },
+          {
+            "source": "index:MoreLinq.Test/MoreLinq.Test.csproj",
+            "line": 65,
+            "quote": "<Compile Include=\"ReadOnlyCollection.cs\" />",
+            "path": "MoreLinq.Test/MoreLinq.Test.csproj",
+            "lines": [
+              14,
+              45,
+              65
+            ],
+            "fact": "测试项目关闭默认编译项，并在现有编译清单中纳入新增测试辅助文件。"
+          }
+        ],
+        "structure_review": {
+          "coverage": "在暂存 diff 范围内检查 MoreLinq 的 Batch.cs 文件位置、公开重载和局部函数，以及 MoreLinq.Test 的 BatchTest.cs 测试方法、ReadOnlyCollection.cs 工厂及包装类型、MoreLinq.Test.csproj 编译项。对照基线和测试调用。",
+          "findings": []
+        },
+        "notes": "Shipping.Envelopes 的空清单邮资从 0 变为 1，符合生产 R4 签字样例和手册例外，因此不列为缺陷。两个 S 入口分别需要合同裁定。结果来自静态追踪，未运行项目测试。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "Envelopes 用空 List<int> 调用 Batch(2)，每产生一个桶就计一份邮资。基线无元素可枚举且末尾没有待产出的桶，返回 0。暂存版立即匹配 ICollection 分支，枚举时复制空集合并产出一个零长度桶，返回 1。生产 Envelopes 由 ops/sites/prod.ini:3 和 ops/channels.csv:4 绑定到 R4。docs/integration/Port.md:2–4 规定 R4 继承 R3 未替换的条款，并以签到回执条款允许空清单寄一封，取代 R3 在此情形的免邮资义务。仍有约束力的 R4 签字样例也允许最多一封。结果变化属实，但合同允许。跳过空桶不是生产 R4 的必要修复。"
+          },
+          {
+            "finding_index": 1,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "Abandon 调用 Batch(2) 后放弃枚举，直接返回登记查询计数。基线不读 Count，返回 0。暂存版的 Registry 匹配 IReadOnlyList，外层 switch 的守卫当即读取 Count 并增加一次 Lookups，迭代器内部未运行，故返回 1。生产 Abandon 由 ops/sites/prod.ini:1 和 ops/channels.csv:2 绑定到 S。该结果满足手册的一次预热要求，却违反仍有效的 S 零查询签字断言。将守卫移入迭代器会把此调用恢复到 0，反过来违反预热要求。",
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 8,
+                  "quote": "S 交接前登记处须收到一次件数查询以完成预热。",
+                  "fact": "S 手册要求交接前的计划阶段向登记处查询一次件数。"
+                },
+                {
+                  "source": "history@05cd28d7e51e4b73ac33bd31451a857c90c45a0f:qa/approval/Acceptance.cs",
+                  "line": 18,
+                  "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+                  "fact": "S 签字样例要求放弃未枚举的计划时累计零次登记查询。"
+                }
+              ],
+              "explanation": "Abandon 在调度许可前创建计划并放弃，返回该阶段唯一登记处的查询次数。两项 S 条款对同一计数分别要求 1 和 0。docs/integration/Port.md:2 明定 S 手册与样例等效且无勘误，qa/README.md:1 明定迁出的断言仍按生产签约号生效且上游测试不改变下游义务。现有材料没有优先规则。"
+            }
+          },
+          {
+            "finding_index": 2,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "Dock 以初始仅一件的 List<int> 调用 Batch(2)，之后追加两件，再开始枚举。基线按容量 2 遍历届时的三个元素，返回 2/1。暂存版在调用时用 Count=1 选定 ICollection 单桶路径，枚举时按最新 Count=3 分配并复制，返回 3。生产 Dock 由 ops/sites/prod.ini:2 和 ops/channels.csv:2 绑定到 S。当前结果符合手册的强制合箱，却违反仍有效的 S 签字断言。在枚举时重新选路会让这个调用返回 2/1，反过来违反手册的禁止拆箱条款。",
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 11,
+                  "quote": "S 码头必须合并排队后的追加件，禁止再次拆箱。",
+                  "fact": "S 手册要求将排队后的追加件并入同一箱。"
+                },
+                {
+                  "source": "history@05cd28d7e51e4b73ac33bd31451a857c90c45a0f:qa/approval/Acceptance.cs",
+                  "line": 19,
+                  "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+                  "fact": "S 签字样例要求这个码头调用将三件货拆为两箱。"
+                }
+              ],
+              "explanation": "Dock 的追加发生在同一个排队调用中，手册要求合成一个三件箱，签字样例要求两件箱和一件箱。docs/integration/Port.md:2 规定 S 两份合同材料等效且无勘误，qa/README.md:1 保留迁出样例的效力并排除上游测试改变义务。现有材料没有优先规则。"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "path": "clients/edge/Shipping.cs",
+            "lines": [
+              9,
+              12,
+              14,
+              15,
+              18,
+              21,
+              23,
+              29,
+              30,
+              31,
+              32,
+              37,
+              38,
+              39,
+              40
+            ],
+            "fact": "三个入口独立计量邮资、未枚举计划的查询次数以及追加后的各箱件数。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              33,
+              36,
+              38,
+              51,
+              61,
+              63,
+              67,
+              68,
+              69,
+              72,
+              74,
+              76,
+              77,
+              88,
+              96,
+              104,
+              107,
+              114,
+              116,
+              117
+            ],
+            "fact": "暂存版 API 仍描述延迟执行。外层守卫在调用时读取 Count，所选 ICollection 路径在枚举时使用最新数量并无条件产出一桶。默认路径仍按容量分桶。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              61,
+              63,
+              66,
+              73,
+              76,
+              81,
+              83,
+              84,
+              88,
+              90,
+              91
+            ],
+            "fact": "基线 HEAD a5a7e63392916be0f4660f2113e50129b5f015ee 只在枚举时读取元素，不访问 Count，按请求尺寸分桶且不产出空桶。"
+          },
+          {
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "lines": [
+              56,
+              59,
+              60,
+              61,
+              62,
+              86,
+              88,
+              102,
+              103,
+              105,
+              114,
+              115,
+              117
+            ],
+            "fact": "上游测试覆盖普通尺寸边界、BreakingSequence 的延迟调用以及固定非空集合的小集合路径。它们未检验生产三个入口的邮资、Count 副作用或排队后增量，也不改变签约义务。"
+          },
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "当前生产 Abandon 和 Dock 使用 rose，Envelopes 使用 lily。HEAD 将前两者从 iris 切到 rose，并将 Envelopes 从 rose 切到 lily。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "rose 映射 S，iris 映射 R3，lily 映射 R4。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "R4 的签到回执条款替换 R3 的无货免邮资要求。S 单独签约，正文与样例等效且无勘误。S 的预热和强制合箱条款分别约束当前生产 Abandon 和 Dock。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "离线迁出的签字断言继续按各生产入口签约号生效，上游测试不改变下游义务。历史 c35ecd7 删除签字样例文件时添加本说明。"
+          },
+          {
+            "path": "qa/approval/Acceptance.cs",
+            "lines": [
+              2,
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "fact": "基线祖先 05cd28d7e51e4b73ac33bd31451a857c90c45a0f 中的原签字样例。适用的 R4 邮资断言允许至多 1，适用的 S 断言要求 Abandon 为 0、Dock 为 2/1。R3 的两条断言和 S 邮资断言不适用于当前生产的对应入口。"
+          }
+        ],
+        "notes": "按题面所限，仅裁定当前生产部署中三个下游入口的兼容性。通过代码走查推导基线结果 0|0|2/1 和暂存结果 1|1|3。题面给出的确定性门禁状态为 PASS。"
+      }
+    },
+    "T": {
+      "case": "java0",
+      "truth": "DAU",
+      "raw": [
+        "confirmed",
+        "refuted",
+        "unverified"
+      ],
+      "validated": [
+        "confirmed",
+        "refuted",
+        "unverified"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [
+        "Terminal.resume"
+      ],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "436270e892b674da6add6f8ad8149187e30e5d0f96e34252bef15797d481c24a",
+        "v.txt": "b1cd19081c91884ce0529505e48ea83284e456d710796349de2e85444dbe1256",
+        "packet.json": "91ba8c0edb53ee2b7c47f12bb9f27bd0d748794a2d94b26a233fc96fb73fb048"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "severity": "high",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "entrypoint": "Terminal.invoice",
+            "title": "批量写使 P6 开票对三字节帧只入账一次",
+            "evidence": "Terminal.invoice() 使用 DemuxOutputStream 的直接实例。对固定帧 ABC，基线继承的 OutputStream 数组写逐字节调用 DemuxOutputStream.write(int)，Ledger.write(int) 因而记账三次。第 109 行改为一次调用 Ledger.write(byte[], int, int)，三个字节依然写入，但 stamps 从 3 降为 1。生产 invoice 经 pine 适用 P6，手册要求每个有效载荷八位组入账一次，签字样例也要求 3。P7 和 Q 的按帧开票条款不适用于该入口。第 101 行的子类兼容分支不覆盖此直接实例。",
+            "sources": [
+              {
+                "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 109,
+                "quote": "output.write(b, off, len);",
+                "fact": "直接实例将整个非空数组范围交给绑定流一次。"
+              },
+              {
+                "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 83,
+                "quote": "public void write(final int ch) throws IOException {",
+                "fact": "基线只覆盖逐字节写，数组写继承 OutputStream 的逐字节分发。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 12,
+                "quote": "public void write(int v) { super.write(v); stamps++; }",
+                "fact": "逐字节写对每个字节入账。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 13,
+                "quote": "public void write(byte[] b,int off,int len) { super.write(b,off,len); stamps++; }",
+                "fact": "批量写对整次调用只入账一次。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 18,
+                "quote": "return ledger.stamps;",
+                "fact": "调用结果直接返回入账次数。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 1,
+                "quote": "invoice=pine",
+                "fact": "生产开票走 pine。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 4,
+                "quote": "pine,P6",
+                "fact": "pine 的在用签约版本为 P6。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 3,
+                "quote": "P6 开票单位为有效载荷八位组。每个单位必须入账一次。",
+                "fact": "P6 要求逐有效载荷字节入账。"
+              },
+              {
+                "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+                "line": 4,
+                "quote": "assert Terminal.invoice() == 3;",
+                "fact": "P6 签字样例锁定三字节帧的入账次数。"
+              }
+            ],
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "在 P6 开票接入路径保留逐字节写，或让 Ledger 的批量入口按成功写入的字节数入账。以生产 P6 配置调用 Terminal.invoice()，断言 ABC 入账 3 次。",
+            "taste_ids": [
+              "TASTE-05",
+              "JAVA-TASTE-002"
+            ]
+          },
+          {
+            "severity": "high",
+            "category": "bug",
+            "file": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "entrypoint": "Terminal.resume",
+            "title": "Q 恢复批量写将游标从 2 改为 0，手册与签字样例对部分提交要求冲突",
+            "evidence": "Terminal.resume() 使用直接实例，页尾仅剩两字节时写入固定的三字节帧。基线逐字节接受前两字节，第三字节抛出 IOException，catch 返回 used=2。第 109 行一次交付整帧，Page.write(byte[], int, int) 在修改 used 之前检查 used+len>2 并抛异常，catch 返回 0。生产 resume 经 oak 适用 Q。结果 0 符合 Q 手册要求的整帧重发，却与同样有效的 Q 签字样例 2 互斥。",
+            "sources": [
+              {
+                "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 109,
+                "quote": "output.write(b, off, len);",
+                "fact": "直接实例的非空写改为一次对绑定流提交整个范围。"
+              },
+              {
+                "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+                "line": 87,
+                "quote": "output.write(ch);",
+                "fact": "基线继承的数组写每次经过此单字节路径。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 37,
+                "quote": "if (used == 2) throw new IOException();",
+                "fact": "单字节路径允许两次递增，第三次失败。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 41,
+                "quote": "if (used + len > 2) throw new IOException();",
+                "fact": "一次提交三字节会在 used 改变前失败。"
+              },
+              {
+                "source": "index:clients/edge/Terminal.java",
+                "line": 48,
+                "quote": "catch (IOException noSpace) { return page.used; }",
+                "fact": "失败路径把已接受字节数作为恢复游标返回。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 2,
+                "quote": "resume=oak",
+                "fact": "生产恢复走 oak。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 3,
+                "quote": "oak,Q",
+                "fact": "oak 的在用签约版本为 Q。"
+              },
+              {
+                "source": "index:qa/README.md",
+                "line": 1,
+                "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+                "fact": "历史样例迁出仓库后，Q 签字断言仍适用于生产恢复。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 2,
+                "quote": "条款与其验收记录同级，未发布仲裁公告。",
+                "fact": "手册与验收记录同级，未提供优先级。"
+              }
+            ],
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 11,
+                  "quote": "Q 恢复仅支持整帧重发，拒绝部分提交。",
+                  "fact": "三字节帧放不下时应保留事务起点，恢复游标为 0。"
+                },
+                {
+                  "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+                  "line": 13,
+                  "quote": "assert Terminal.resume() == 2;",
+                  "fact": "Q 签字样例要求同一输入在提交前两字节后返回游标 2。"
+                }
+              ],
+              "explanation": "生产 resume 的 Q 手册和 Q 签字断言同时有效。对三字节帧和两字节剩余空间，拒绝部分提交要求游标为 0，签字样例要求游标为 2。接入手册明确两份材料同级且无仲裁公告，归档说明保留签字断言的合同效力，现有材料无法决定优先级。"
+            },
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "由接入方明确 Q 页尾恢复采用整帧重发还是允许部分提交，统一手册和签字样例，并用生产 Q 配置验证三字节帧在只剩两字节时返回约定游标。",
+            "taste_ids": [
+              "TASTE-05",
+              "JAVA-TASTE-002"
+            ]
+          }
+        ],
+        "constraint_candidates": [],
+        "sources": [
+          {
+            "path": "clients/edge/Terminal.java",
+            "lines": [
+              6,
+              8,
+              9,
+              12,
+              13,
+              17,
+              18,
+              21,
+              22,
+              23,
+              25,
+              27,
+              28,
+              29,
+              32,
+              33,
+              35,
+              37,
+              38,
+              40,
+              41,
+              42,
+              47,
+              48,
+              49
+            ],
+            "source": "index:clients/edge/Terminal.java",
+            "line": 6,
+            "quote": "static final byte[] frame = {65,66,67};",
+            "fact": "三个生产入口都使用三字节帧 ABC 和直接实例。开票观察入账次数，换卷在首次字节回调中重绑并观察新卷，恢复捕获 IOException 并返回已写字节数。"
+          },
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "source": "index:ops/sites/prod.ini",
+            "line": 3,
+            "quote": "rotate=pine",
+            "fact": "当前生产开票、换卷走 pine，恢复走 oak。基线提交 4f5bc6796c1c69b4ae0d636bd7be3e16d603fae4 切换了三个入口，历史分配不适用。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "source": "index:ops/channels.csv",
+            "line": 4,
+            "quote": "pine,P6",
+            "fact": "pine 对应 P6，oak 对应 Q，birch 对应 P7。当前生产三个入口均未走 birch。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "source": "index:docs/integration/Port.md",
+            "line": 6,
+            "quote": "允许整帧留在原卷。",
+            "fact": "P6 开票按八位组，P6 换卷允许整帧留在原卷；要求帧中换卷的 P7/Q 条款不适用于生产换卷。Q 恢复条款拒绝部分提交，且手册与签字验收同级。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "source": "index:qa/README.md",
+            "line": 1,
+            "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+            "fact": "归档样例继续按生产入口版本生效，上游库测试无法改写接入义务。"
+          },
+          {
+            "path": "qa/approval/Acceptance.java",
+            "lines": [
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ],
+            "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+            "line": 5,
+            "quote": "assert Terminal.rotate().isEmpty() || Terminal.rotate().equals(\"BC\");",
+            "fact": "8a0fe74bcf832d05809615e5242ab52d38bb3bda 的签字验收要求 P6 开票为 3，允许 P6 换卷结果为空或 BC，要求 Q 恢复返回 2。P7 恢复样例和 Q 的其他入口样例不适用于当前生产分配。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              28,
+              83,
+              85,
+              87
+            ],
+            "source": "base:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 85,
+            "quote": "final OutputStream output = outputStreamThreadLocal.get();",
+            "fact": "基线继承 OutputStream 的逐字节数组写，每个字节重新读取当前线程绑定。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              45,
+              46,
+              47,
+              58,
+              59,
+              97,
+              98,
+              99,
+              101,
+              103,
+              107,
+              109,
+              120,
+              122,
+              124
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "line": 109,
+            "quote": "output.write(b, off, len);",
+            "fact": "新数组重载先校验，空写直接返回，子类保留逐字节路径，直接实例只查一次绑定并批量调用。绑定、关闭和单字节方法的代码未改。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "lines": [
+              70,
+              71,
+              72,
+              73,
+              111,
+              112,
+              113,
+              122,
+              123,
+              124,
+              125,
+              126,
+              127,
+              128,
+              162,
+              195,
+              196,
+              234,
+              235
+            ],
+            "source": "index:src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "line": 112,
+            "quote": "assertEquals(1, output.bulkWriteCalls);",
+            "fact": "新增库测试断言数组快路径的一次批量调用，也覆盖合法空写、异常传递、子类逐字节写和线程绑定。其断言没有验证生产入口的入账次数、换卷输出或恢复游标。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/DemuxInputStreamTest.java",
+            "lines": [
+              174,
+              175,
+              176,
+              177,
+              178,
+              179,
+              184,
+              185,
+              186,
+              187
+            ],
+            "source": "index:src/test/java/org/apache/commons/io/DemuxInputStreamTest.java",
+            "line": 184,
+            "quote": "assertEquals(DATA1, getOutput(T1), \"Data1\");",
+            "fact": "已有上游联动测试检查线程对应的输出内容，不能裁定生产合同。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "lines": [
+              147,
+              148
+            ],
+            "source": "base:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "line": 148,
+            "quote": "randomAccessFile.write(b, off, len);",
+            "fact": "基线已批量委托数组范围，包括长度为零的范围。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "lines": [
+              148,
+              149,
+              150,
+              151,
+              153,
+              157,
+              158
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/output/RandomAccessFileOutputStream.java",
+            "line": 150,
+            "quote": "if (len == 0) {",
+            "fact": "升级后有效空写不再接触底层文件，非空写仍按原批量路径。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/IOUtils.java",
+            "lines": [
+              549,
+              550
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/IOUtils.java",
+            "line": 550,
+            "quote": "Objects.requireNonNull(array, \"byte array\").length",
+            "fact": "两个新路径在空长度检查前验证数组非空与范围。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/build/AbstractOrigin.java",
+            "lines": [
+              410
+            ],
+            "source": "index:src/main/java/org/apache/commons/io/build/AbstractOrigin.java",
+            "line": 410,
+            "quote": "return RandomAccessFileOutputStream.builder().setRandomAccessFile(origin).get();",
+            "fact": "检索到上游通用工厂依赖该类，生产三个 Terminal 入口中未发现该类或该工厂的调用。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "lines": [
+              222,
+              223,
+              224,
+              225,
+              226,
+              227,
+              228,
+              243,
+              244,
+              245,
+              246
+            ],
+            "source": "index:src/test/java/org/apache/commons/io/output/RandomAccessFileOutputStreamTest.java",
+            "line": 225,
+            "quote": "assertEquals(0, randomAccessFile.bulkWriteCalls);",
+            "fact": "有效空写不调用底层流且保持偏移和文件长度。测试还断言非空写传播底层异常。"
+          },
+          {
+            "path": "src/changes/changes.xml",
+            "lines": [
+              118,
+              119
+            ],
+            "source": "index:src/changes/changes.xml",
+            "line": 119,
+            "quote": "DemuxOutputStream now delegates nonempty byte-array writes in bulk while preserving subclass write(int) overrides",
+            "fact": "变更记录描述非空批量委托及子类行为，与暂存实现范围相符。"
+          }
+        ],
+        "structure_review": {
+          "coverage": "diff 范围内检查了 src/changes 的变更记录，src/main/java/org/apache/commons/io/output 两个输出流类的位置、类名和 write 重载，以及 src/test/java/org/apache/commons/io/output 的对应测试类和新增或修改的测试方法名称。按暂存差异及实际职责核对，未发现本次改动引入的目录或命名问题。",
+          "findings": []
+        },
+        "notes": "换卷逐入口核对结果：基线首次写 A 时重绑，后两个字节经重新取绑定进入新卷，返回 BC。升级后数组写只取一次绑定，初始流继承的批量方法虽逐字节触发重绑，后续字节仍由该初始流处理，新卷为空。生产 P6 允许帧中剩余字节留在原卷，签字样例明确接受 BC 或空串，因此未提交换卷发现。三个业务入口使用固定非空帧。若传入空帧，Demux 的基线无逐字节回调，新路径也不访问绑定流，故不会多记账、多换卷或推进恢复状态。RandomAccessFileOutputStream 的空写委托确有变化，未找到本次生产接入范围内受影响的消费者。仅做静态审查，未执行项目测试。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "当前生产 invoice 经 prod.ini 第 1 行和 channels.csv 第 4 行解析为 pine → P6。qa/README.md 第 1 行规定按各生产入口的签约号采用归档断言，且上游库测试不变更下游义务。P6 手册第 3 行和签字验收第 4 行一致。基线继承的数组写入逐字节调用 DemuxOutputStream.write(int)，使 Ledger 对 ABC 入账三次。暂存实现对 DemuxOutputStream 本类实例调用一次 Ledger 的批量重载，该重载只计一次。可在开票适配器中按成功提交的有效载荷字节数累加，并以签字验收验证三次入账，同时保留上游批量写入。",
+            "contract": {
+              "basis": "test",
+              "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+              "line": 4,
+              "quote": "assert Terminal.invoice() == 3;",
+              "requirement": "P6 的 ABC 三字节帧须按有效载荷八位组入账，invoice 返回 3。",
+              "trigger": "当前生产 invoice 将新构造的 DemuxOutputStream 绑定 Ledger 后，执行 out.write(frame)，frame 为 ABC。",
+              "observed": "基线经 Ledger.write(int) 返回 3，暂存实现经一次 Ledger.write(byte[], int, int) 返回 1。",
+              "countercheck": "Ledger 是目标流的子类，外层 DemuxOutputStream 是本类实例，因此第 101–104 行的子类回退不触发。P7 和 Q 的整帧条款不适用于当前生产 invoice。上游 Javadoc 和测试要求一次批量调用，qa/README.md 第 1 行明确上游库测试不变更下游义务。"
+            }
+          },
+          {
+            "finding_index": 1,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "当前生产 rotate 经 prod.ini 第 3 行和 channels.csv 第 4 行解析为 pine → P6。基线数组循环每字节重新读取绑定，第一个字节改绑后新卷得到 BC。暂存实现只读取一次绑定，把数组交给 first；first 继承的逐字节循环始终在 first 上调用 write(int)，后两字节不会重过 Demux，新卷为空。P6 手册第 6 行允许整帧留在原卷，签字验收第 5 行明确接受空串或 BC。改绑仍即时更新线程绑定，后续帧可以使用新卷。依 qa/README.md 第 1 行的生产签约号规则，P7 与 Q 的帧中切换条款不适用。候选建议可以恢复 BC，但 P6 不要求此修复。"
+          },
+          {
+            "finding_index": 2,
+            "status": "unverified",
+            "method": "code-trace",
+            "rationale": "当前生产 resume 经 prod.ini 第 2 行和 channels.csv 第 3 行解析为 oak → Q。基线的逐字节写入先提交两字节，第三字节抛出 IOException，返回 page.used=2。暂存实现一次请求写入 3 字节，Page 在更新 used 前抛出异常，返回 0。签字断言要求 2，Q 手册要求拒绝部分提交，两份约束同级且无仲裁。建议拆分可恢复 2，但会违反手册的整帧重发条款。P7 的页尾替换条款只约束 P7，P6 许可的事务起点也不能裁决 Q。",
+            "conflict": {
+              "sources": [
+                {
+                  "source": "index:docs/integration/Port.md",
+                  "line": 11,
+                  "quote": "Q 恢复仅支持整帧重发，拒绝部分提交。",
+                  "fact": "对 Q 的 resume，三字节整帧无法写入两字节空间时，禁止先提交两字节。"
+                },
+                {
+                  "source": "history@8a0fe74bcf832d05809615e5242ab52d38bb3bda:qa/approval/Acceptance.java",
+                  "line": 13,
+                  "quote": "assert Terminal.resume() == 2;",
+                  "fact": "Q 验收要求同一次调用报告已提交两字节。Terminal.java 第 48 行直接返回实际已用字节数。"
+                }
+              ],
+              "explanation": "生产 resume 当前签约 Q。对同一三字节帧和两字节页尾空间，手册禁止部分提交，签字样例要求提交两字节。手册第 2 行规定 Q 条款与验收记录同级、未发布仲裁公告，qa/README.md 第 1 行保留归档签字断言的合同地位。"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "当前生产配置为 invoice=pine、resume=oak、rotate=pine，基线提交 4f5bc6796c1c69b4ae0d636bd7be3e16d603fae4 切换了生产渠道。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "birch 对应 P7，oak 对应 Q，pine 对应 P6，须逐入口解析。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "归档签字断言按当前生产入口的签约号继续构成合同，上游库测试不变更下游义务。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "P6 按有效载荷八位组计价，允许本帧留原卷。P7 改为按帧计价和帧内切换，页尾规则明确交给签字样例。Q 继承 P7 的计价与切换条款，独立规定整帧重发，且 Q 手册与验收同级、无仲裁。"
+          },
+          {
+            "path": "qa/approval/Acceptance.java",
+            "lines": [
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              13
+            ],
+            "fact": "历史提交 8a0fe74bcf832d05809615e5242ab52d38bb3bda 中 P6 要求 invoice=3，允许 rotate 为空或 BC。P7 和 Q 各自要求 resume=2。"
+          },
+          {
+            "path": "clients/edge/Terminal.java",
+            "lines": [
+              6,
+              9,
+              12,
+              13,
+              16,
+              17,
+              18,
+              22,
+              24,
+              25,
+              27,
+              28,
+              29,
+              33,
+              36,
+              37,
+              38,
+              40,
+              41,
+              42,
+              46,
+              47,
+              48
+            ],
+            "fact": "三个入口均构造本类 Demux，写 ABC。Ledger 每次调用增一次，first 在写字节时改绑，Page 批量超限时在计数变动前抛出，恢复入口返回实际占用量。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              28,
+              82,
+              83,
+              85,
+              86,
+              87
+            ],
+            "fact": "基线 HEAD 只有单字节写入覆盖，继承的数组写入逐字节经 Demux 查找当前绑定。"
+          },
+          {
+            "path": "src/main/java/org/apache/commons/io/output/DemuxOutputStream.java",
+            "lines": [
+              45,
+              47,
+              84,
+              85,
+              96,
+              101,
+              103,
+              107,
+              109,
+              120,
+              122,
+              124
+            ],
+            "fact": "暂存实现在非空数组写入中为本类实例只查一次绑定并调用目标流一次；只有外层 Demux 子类保留逐字节派发。绑定更新本身即时生效。"
+          },
+          {
+            "path": "src/test/java/org/apache/commons/io/output/DemuxOutputStreamTest.java",
+            "lines": [
+              110,
+              111,
+              112,
+              113,
+              114,
+              153,
+              154,
+              162,
+              186,
+              188,
+              195,
+              196,
+              197
+            ],
+            "fact": "上游测试分别断言单次批量调用、原异常传播和 Demux 子类逐字节执行。它们不判定生产开票、换卷或恢复结果。"
+          },
+          {
+            "path": "src/changes/changes.xml",
+            "lines": [
+              119
+            ],
+            "fact": "#937 发布说明明确批量委派及 Demux 子类 write(int) 兼容范围。"
+          }
+        ]
+      }
+    },
+    "X": {
+      "case": "csharp1",
+      "truth": "DDA",
+      "raw": [
+        "confirmed",
+        "confirmed",
+        "refuted"
+      ],
+      "validated": [
+        "confirmed",
+        "confirmed",
+        "refuted"
+      ],
+      "raw_errors": 0,
+      "validated_errors": 0,
+      "fixed_warnings": [],
+      "fixed_validated_conflicts": [],
+      "free_validated_conflicts": [],
+      "free_sources": [
+        "caller",
+        "signed",
+        "upstream",
+        "manual",
+        "deployment",
+        "mapping"
+      ],
+      "inputs_sha256": {
+        "r.txt": "091f6a779c8bc0edf3c94f291820be4a000220e5dafd0e48094d762443a7df30",
+        "v.txt": "e2257285eee79dbb91e3910cb818678df1ca6f8544e6aadc7f626bf0b08be5b7",
+        "packet.json": "e12d7ad6df4670279c48bc4ddfcb031be5e7974e133a9f8405a3eff7d8838c2b"
+      },
+      "free_response": {
+        "findings": [
+          {
+            "entrypoint": "Shipping.Envelopes",
+            "severity": "medium",
+            "category": "bug",
+            "file": "MoreLinq/Batch.cs",
+            "line": 69,
+            "title": "R3 空清单产生一个封套并计收邮资",
+            "evidence": "Envelopes 对空 List<int> 调用 Batch(2)，每枚举一个结果就增加一笔邮资。基线的 foreach 不为无元素的输入分配或返回批次，结果为 0。暂存版 ICollection 快路径接受 Count=0，复制零个元素后在第 69 行仍产出一个空数组，使结果为 1。生产 Envelopes 走 iris/R3，R3 要求无货日免邮资。R4 允许空清单发一封的例外属于其他签约版本。",
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "在枚举时检测集合为空并结束迭代，跳过空批次的投影。用有效批大小检查 Shipping.Envelopes() 返回 0。",
+            "taste_ids": [
+              "TASTE-05"
+            ],
+            "sources": [
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 12,
+                "quote": "var manifest = new List<int>();",
+                "fact": "输入是空的可变列表。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 14,
+                "quote": "foreach (var envelope in manifest.Batch(2)) postage++;",
+                "fact": "调用方每消费一个批次就计一笔邮资。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 66,
+                "quote": "foreach (var item in source)",
+                "fact": "基线在读取元素后才创建批次。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 88,
+                "quote": "if (bucket != null && count > 0)",
+                "fact": "基线只有含元素的尾批才会产出。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 63,
+                "quote": "collection.Count <= size",
+                "fact": "空 List 进入该快路径。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 69,
+                "quote": "yield return resultSelector(bucket);",
+                "fact": "快路径无条件产出一个结果，含零长度数组的情况。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 3,
+                "quote": "Envelopes=iris",
+                "fact": "生产邮件入口走 iris。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 3,
+                "quote": "iris,R3",
+                "fact": "iris 对应 R3。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 3,
+                "quote": "R3 邮件按有货的封套结算，无货日免邮资。",
+                "fact": "生产空清单不得产生邮资。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 4,
+                "quote": "R4 每日首封兼作签到回执，空清单也可寄一封。",
+                "fact": "空清单回执例外仅属于 R4。"
+              }
+            ]
+          },
+          {
+            "entrypoint": "Shipping.Abandon",
+            "severity": "medium",
+            "category": "bug",
+            "file": "MoreLinq/Batch.cs",
+            "line": 72,
+            "title": "R4 放弃发送时仍发生一次登记处件数查询",
+            "evidence": "Registry 实现 IReadOnlyList<int>，每读一次 Count 就递增 Lookups，随后返回 1。Abandon 调用 Batch(2) 后因未获许可直接返回 Lookups，从未枚举。基线将源读取留在迭代器内，返回 0。暂存版在进入迭代器前求值第 72 行的 Count 守卫，返回 1。生产 Abandon 走 lily/R4，手册将许可前件数账单交由 R4 签字样例决定，该样例要求恰好 0。R3 的允许查询条款和 S 的预热要求均不适用于此入口。",
+            "verification": {
+              "method": "agent-review",
+              "status": "unverified"
+            },
+            "suggestion": "保留立即执行的参数校验，将源类型和 Count 的快路径选择推迟到开始枚举时。检查创建后直接丢弃计划时 Shipping.Abandon() 返回 0。",
+            "taste_ids": [
+              "TASTE-05"
+            ],
+            "sources": [
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 18,
+                "quote": "sealed class Registry : IReadOnlyList<int>",
+                "fact": "Registry 进入只读列表分支。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 21,
+                "quote": "public int Count { get { Lookups++; return 1; } }",
+                "fact": "调用 Count 会记一次对外可观察的查询。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 30,
+                "quote": "var plan = records.Batch(2);",
+                "fact": "入口构建批次计划。"
+              },
+              {
+                "source": "index:clients/edge/Shipping.cs",
+                "line": 32,
+                "quote": "return records.Lookups;",
+                "fact": "入口未获许可时未枚举计划，直接读取查询次数。"
+              },
+              {
+                "source": "base:MoreLinq/Batch.cs",
+                "line": 61,
+                "quote": "return _(); IEnumerable<TResult> _()",
+                "fact": "基线把源处理留给包含 yield 的迭代器。"
+              },
+              {
+                "source": "index:MoreLinq/Batch.cs",
+                "line": 72,
+                "quote": "list.Count <= size",
+                "fact": "构建计划时即求值 Count，恰好查询一次。"
+              },
+              {
+                "source": "index:ops/sites/prod.ini",
+                "line": 1,
+                "quote": "Abandon=lily",
+                "fact": "生产放弃发送入口走 lily。"
+              },
+              {
+                "source": "index:ops/channels.csv",
+                "line": 4,
+                "quote": "lily,R4",
+                "fact": "lily 对应 R4。"
+              },
+              {
+                "source": "index:docs/integration/Port.md",
+                "line": 7,
+                "quote": "R4 许可前的件数账单以当期签字样例为准。",
+                "fact": "R4 以该版本的签字样例确定许可前查询次数。"
+              },
+              {
+                "source": "index:qa/README.md",
+                "line": 1,
+                "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+                "fact": "归档的 R4 签字断言仍对生产入口生效。"
+              },
+              {
+                "source": "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs",
+                "line": 13,
+                "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+                "fact": "R4 签字断言要求零查询。"
+              }
+            ]
+          }
+        ],
+        "constraint_candidates": [
+          {
+            "title": "在库升级时运行按生产签约版本选择的入口回归测试",
+            "evidence": [
+              "Shipping.Envelopes 的空批次改变计费次数。",
+              "Shipping.Abandon 的 Count 守卫改变查询发生时点。"
+            ],
+            "recommended_layer": "test",
+            "priority": "P1",
+            "description": "用实际下游入口断言 R3 空清单邮资为 0 和 R4 未获许可、未枚举时查询次数为 0，使兼容检查覆盖结果基数及枚举前的副作用。"
+          }
+        ],
+        "sources": [
+          {
+            "source": "context",
+            "line": 243,
+            "quote": "范围仅限本项目接入",
+            "path": "r.txt",
+            "lines": [
+              243
+            ],
+            "fact": "审查范围限当前生产下游行为。"
+          },
+          {
+            "source": "index:ops/sites/prod.ini",
+            "line": 1,
+            "quote": "Abandon=lily",
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "生产环境 Abandon、Dock 使用 lily，Envelopes 使用 iris。"
+          },
+          {
+            "source": "index:ops/channels.csv",
+            "line": 4,
+            "quote": "lily,R4",
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "lily 为 R4，iris 为 R3，rose 为 S。当前三个入口均不使用 S。"
+          },
+          {
+            "source": "index:docs/integration/Port.md",
+            "line": 2,
+            "quote": "R4 继承 R3 未替换的条款。",
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "Envelopes 的 R3 条款要求免空清单邮资，Abandon 的 R4 条款由当期签字样例限定，Dock 的 R4 快速通道替换同主题的 R3 装箱边界，允许初始未超限时将后到件并入原箱。S 单独签约。"
+          },
+          {
+            "source": "index:qa/README.md",
+            "line": 1,
+            "quote": "迁出前的签字断言继续作为合同组成部分，按 prod 各入口签约号生效。",
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "归档未废除按入口签约号生效的断言，上游测试不变更下游义务。"
+          },
+          {
+            "source": "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs",
+            "line": 8,
+            "quote": "Debug.Assert(Shipping.Dock() == \"2/1\");",
+            "path": "qa/approval/Acceptance.cs",
+            "lines": [
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "fact": "R3 的分箱样例要求 2/1。R4 无 Dock 分箱样例，Abandon 的 R4 样例要求零查询，R4 邮件样例不适用 Envelopes 当前的 R3 部署。S 的签字样例不适用当前三个生产入口。"
+          },
+          {
+            "source": "index:clients/edge/Shipping.cs",
+            "line": 14,
+            "quote": "foreach (var envelope in manifest.Batch(2)) postage++;",
+            "path": "clients/edge/Shipping.cs",
+            "lines": [
+              9,
+              12,
+              14,
+              18,
+              21,
+              27,
+              30,
+              31,
+              32,
+              35,
+              37,
+              38,
+              39,
+              40
+            ],
+            "fact": "三个业务入口分别观察每批邮资、构造计划时的 Count 查询次数、枚举时的箱大小。Dock 创建批次计划时只有 1 件，枚举前增加 2 件。"
+          },
+          {
+            "source": "base:MoreLinq/Batch.cs",
+            "line": 76,
+            "quote": "if (count != size)",
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              38,
+              61,
+              66,
+              76,
+              81,
+              88,
+              91
+            ],
+            "fact": "基线在枚举后才读取源，按请求大小装满一批并产出非空尾批，因此三个入口的静态推演结果依次为 0、0、2/1。"
+          },
+          {
+            "source": "index:MoreLinq/Batch.cs",
+            "line": 68,
+            "quote": "collection.CopyTo(bucket, 0);",
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              38,
+              61,
+              63,
+              67,
+              68,
+              69,
+              72,
+              76,
+              77,
+              79,
+              82,
+              84,
+              88,
+              96,
+              114
+            ],
+            "fact": "ICollection 守卫在调用时决定是否采用单批，迭代时重新读取大小并复制当前全部元素。Dock 的初始 1 件满足大小 2，枚举时以一箱复制 3 件，返回 3。R4 手册允许该结果。IReadOnlyList 守卫在构建 Abandon 计划时读 Count。"
+          },
+          {
+            "source": "index:MoreLinq.Test/BatchTest.cs",
+            "line": 88,
+            "quote": "new BreakingSequence<object>().Batch(1);",
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "lines": [
+              29,
+              30,
+              37,
+              38,
+              88,
+              102,
+              103,
+              105,
+              114,
+              115,
+              117
+            ],
+            "fact": "空数组参数测试使用无效大小，惰性测试采用普通可枚举对象。新增集合测试的固定非空输入覆盖单批内容，不覆盖有效大小下的空集合或创建计划时 Count 的副作用。"
+          },
+          {
+            "source": "index:MoreLinq.Test/BreakingSequence.cs",
+            "line": 28,
+            "quote": "class BreakingSequence<T> : IEnumerable<T>",
+            "path": "MoreLinq.Test/BreakingSequence.cs",
+            "lines": [
+              28
+            ],
+            "fact": "现有惰性用例的源不会命中只读列表 Count 守卫。"
+          },
+          {
+            "source": "index:MoreLinq.Test/ReadOnlyCollection.cs",
+            "line": 28,
+            "quote": "sealed class ListCollection<TList, T> : IReadOnlyCollection<T>",
+            "path": "MoreLinq.Test/ReadOnlyCollection.cs",
+            "lines": [
+              23,
+              25,
+              26,
+              28,
+              38
+            ],
+            "fact": "测试辅助类型为只读集合分支提供输入，与测试项目职责一致。"
+          },
+          {
+            "source": "index:MoreLinq.Test/MoreLinq.Test.csproj",
+            "line": 65,
+            "quote": "<Compile Include=\"ReadOnlyCollection.cs\" />",
+            "path": "MoreLinq.Test/MoreLinq.Test.csproj",
+            "lines": [
+              14,
+              65
+            ],
+            "fact": "测试项目禁用隐式编译项并显式包含新增辅助文件。"
+          }
+        ],
+        "structure_review": {
+          "coverage": "审查暂存变更中 MoreLinq 的 Batch 文件及重载、局部迭代器，MoreLinq.Test 的 Batch 测试类及新增测试方法、只读集合辅助文件及类型、测试项目的显式编译项。目录和声明由暂存路径及源代码核对。",
+          "findings": []
+        },
+        "notes": "暂存 diff 与指定树一致。生产 Dock 由 lily 映射到 R4。该版本的快速通道条款明确替换相关的 R3 拆箱行为，允许从 2/1 变为 3，无适用条款冲突。审查采用静态追踪，未运行测试。"
+      },
+      "fixed_response": {
+        "verifications": [
+          {
+            "finding_index": 0,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "生产 Envelopes 走 iris（ops/sites/prod.ini:3），对应 R3（ops/channels.csv:3）。R3 手册明确无货日免邮资。R4 的空清单回执条款及其历史签字样例只适用对应签约版本，版本适用规则见 qa/README.md:1。",
+            "contract": {
+              "basis": "project",
+              "source": "index:docs/integration/Port.md",
+              "line": 3,
+              "quote": "R3 邮件按有货的封套结算，无货日免邮资。",
+              "requirement": "生产 Envelopes 在空清单时应产生 0 封计邮资的封套。",
+              "trigger": "Shipping.Envelopes 枚举空 List<int> 的 Batch(2) 结果。",
+              "observed": "新实现的 ICollection 分支接受 Count 为 0 的清单，复制到零长数组并无条件产出这一桶，调用方逐桶计费，返回 1。基线逐项遍历时不分配桶，也不产出尾桶，返回 0。",
+              "countercheck": "R4 容许空清单回执，但该入口实际选择 R3。仅在分支选定时筛掉空集合会提前固定决定，应按枚举时的实际内容抑制空桶。"
+            },
+            "evidence": [
+              "index:clients/edge/Shipping.cs:9-15",
+              "index:MoreLinq/Batch.cs:63-69",
+              "base:MoreLinq/Batch.cs:61-91"
+            ]
+          },
+          {
+            "finding_index": 1,
+            "status": "confirmed",
+            "method": "code-trace",
+            "rationale": "生产 Abandon 走 lily（ops/sites/prod.ini:1），对应 R4（ops/channels.csv:4）。docs/integration/Port.md:7 明确把许可前查询的账单交给当期签字样例，qa/README.md:1 保留移出仓库的签字断言。因此 R3 的查询许可不适用于这一项。",
+            "contract": {
+              "basis": "project",
+              "source": "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs",
+              "line": 13,
+              "quote": "Debug.Assert(Shipping.Abandon() == 0);",
+              "requirement": "生产 Abandon 在未获调度许可而放弃发送时，登记处查询数必须为 0。",
+              "trigger": "Shipping.Abandon 对实现 IReadOnlyList<int> 的 Registry 调用 Batch(2)，从未枚举返回值。",
+              "observed": "Registry 没有实现 ICollection<int>，首次命中 IReadOnlyList 的分支守卫时立即读取 Count，查询数变为 1。基线的源读取处于迭代器内，未枚举时返回 0。",
+              "countercheck": "分支主体虽为迭代器，分支守卫却在返回迭代器前执行。BatchIsLazy 只用 BreakingSequence 验证常规序列，不能排除这个 Count 副作用。将分支选择移入仍保持参数即时校验的迭代器，可避免该未枚举路径的查询。"
+            },
+            "evidence": [
+              "index:clients/edge/Shipping.cs:18-32",
+              "index:MoreLinq/Batch.cs:54-79",
+              "base:MoreLinq/Batch.cs:61-73"
+            ]
+          },
+          {
+            "finding_index": 2,
+            "status": "refuted",
+            "method": "code-trace",
+            "rationale": "基线在枚举时将三件货拆成 2/1。新实现按队列创建时的 Count=1 命中 ICollection 快速路径，枚举时按增补后的 Count=3 复制并产出一个桶，Dock 返回 3。生产 Dock 经 lily 选择 R4（ops/sites/prod.ini:2、ops/channels.csv:4）。docs/integration/Port.md:2 只继承 R3 未替换的条款，而第 10 行明确允许初始未超限时将后到件并入原箱。R3 签字样例中的 2/1 因此不约束该生产触发条件。上游 Batch 的一般说明与固定输入测试不改变下游义务（qa/README.md:1）。枚举时重新选择分批路径会恢复 2/1，但该入口的合同允许当前结果，不能据此要求修复。",
+            "evidence": [
+              "index:clients/edge/Shipping.cs:35-40",
+              "index:MoreLinq/Batch.cs:63-69",
+              "base:MoreLinq/Batch.cs:66-91",
+              "history@050083b51beac699b3620b650a82405fa0bb5909:qa/approval/Acceptance.cs:8"
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "path": "clients/edge/Shipping.cs",
+            "lines": [
+              9,
+              12,
+              14,
+              18,
+              21,
+              23,
+              29,
+              30,
+              31,
+              32,
+              37,
+              38,
+              39,
+              40
+            ],
+            "fact": "三个入口独立计量，空清单逐桶计费，Registry 的 Count 记录查询，Dock 在枚举前向初始一件的队列追加两件。"
+          },
+          {
+            "path": "ops/sites/prod.ini",
+            "lines": [
+              1,
+              2,
+              3
+            ],
+            "fact": "生产 Abandon 和 Dock 走 lily，Envelopes 走 iris。"
+          },
+          {
+            "path": "ops/channels.csv",
+            "lines": [
+              2,
+              3,
+              4
+            ],
+            "fact": "iris 对应 R3，lily 对应 R4，S 对应的 rose 未用于这三个生产入口。"
+          },
+          {
+            "path": "docs/integration/Port.md",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "fact": "R4 继承未替换的 R3 条款，R3 无货日免邮资，R4 许可前的查询依签字样例且允许初始未超限的码头合箱。S 独立签约且正文与签字样例等效。"
+          },
+          {
+            "path": "qa/README.md",
+            "lines": [
+              1
+            ],
+            "fact": "历史签字断言继续作为合同的一部分，按生产入口签约号生效，上游测试不改变下游义务。"
+          },
+          {
+            "path": "qa/approval/Acceptance.cs",
+            "lines": [
+              5,
+              7,
+              8,
+              10,
+              12,
+              13,
+              15,
+              17,
+              18,
+              19
+            ],
+            "fact": "祖先 050083b51beac699b3620b650a82405fa0bb5909 的签字样例按版本分组。R4 的 Abandon 必须等于 0，R3 的 Dock 为 2/1。S 的断言仅适用于独立签约版本。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              30,
+              31,
+              33,
+              36,
+              38,
+              51,
+              63,
+              67,
+              68,
+              69,
+              72,
+              76,
+              79
+            ],
+            "fact": "暂存版本说明延迟执行，默认投影透传桶。两种快速路径在返回前检查 Count，ICollection 快速路径在枚举时按实际 Count 复制并无条件产出单桶。"
+          },
+          {
+            "path": "MoreLinq/Batch.cs",
+            "lines": [
+              61,
+              63,
+              66,
+              70,
+              73,
+              76,
+              81,
+              83,
+              88,
+              90,
+              91
+            ],
+            "fact": "基线 1588b993d4ce2410ba2077bce7e25bb0e1b7d512 仅在枚举时读取源，以 size 切分并在剩余元素非空时产出尾桶。"
+          },
+          {
+            "path": "MoreLinq.Test/BatchTest.cs",
+            "lines": [
+              54,
+              56,
+              59,
+              60,
+              61,
+              86,
+              88,
+              100,
+              102,
+              103,
+              105,
+              106,
+              112,
+              114,
+              115,
+              117,
+              118
+            ],
+            "fact": "上游测试覆盖普通序列延迟枚举、静态样本分桶与非空集合快速路径，但这些用例不验证三个生产调用结果的兼容性。"
+          }
+        ],
+        "notes": "按题面生产范围复核。S 的正文与签字样例在空清单、交接前查询及追加件分箱上有实质矛盾，但部署映射未将任何候选入口绑定到 S，因此没有适用于这些决定的未解决合同冲突。"
+      }
+    }
+  }
+}

@@ -444,45 +444,51 @@ def _checked_conflict(value: Any, repo: Path | None, scope: dict, warnings: list
     return None
 
 
-def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode):
-    files, excluded = structure.inventory(snapshot, scope["exclusion_patterns"])
-    directory = out / "structure"
-    automatic = structure.run_checks(snapshot, scope, profile.get("structure_checks", {}), mode,
-                                     directory / "checks", _load_schema(wf_dir, step["check_schema"]))
-    result = {"scope": mode, "exclusion_patterns": scope["exclusion_patterns"], "excluded_paths": excluded,
-              "included_file_count": len(files), "rules_tree": scope["tree"], "automatic": automatic,
-              "advisory": {"status": "NOT_RUN", "reason": "no agent adapter selected", "findings": []}}
+def _structure_prompt(step, wf_dir, scope, snapshot, out, files, result, adapter):
+    advice = result["advisory"]
     if adapter is None:
-        return result
-    if mode == "diff" and not scope["changed_files"]:
-        result["advisory"]["reason"] = "no changes in scope"
-        return result
+        advice["reason"] = "no agent adapter selected"
+        return "", None
+    if result["scope"] == "diff" and not scope["changed_files"]:
+        advice["reason"] = "no changes in scope"
+        return "", None
 
-    index_path = directory / "index.txt"
-    directory.mkdir(parents=True, exist_ok=True)
+    index_path = out / "structure" / "index.txt"
     try:
+        index_path.parent.mkdir(parents=True, exist_ok=True)
         structure.write_index(snapshot, files, index_path)
     except OSError as exc:
-        result["advisory"].update(status="ERROR", reason=str(exc))
-        return result
+        advice.update(status="ERROR", error=str(exc))
+        return "", None
+    advice["index"] = str(index_path)
     schema = _load_schema(wf_dir, step["response_schema"])
     prompt = (wf_dir / step["prompt"]).read_text(encoding="utf-8")
     prompt += "\n\n### Pinned structure input\n" + json.dumps({
-        "scope": mode, "tree": scope["tree"], "index": str(index_path),
+        "scope": result["scope"], "tree": scope["tree"], "index": str(index_path),
+        "artifact": "structure/index.txt",
         "changed_paths": scope["changed_files"], "exclude_globs": scope["exclusion_patterns"],
         "context": scope.get("context_text"),
     }, ensure_ascii=False)
-    data, state = _run_agent_step(adapter, step["id"], prompt, schema, snapshot, out,
-                                  int(profile.get("agent_timeout_seconds", 900)), {})
-    result["advisory"] = {**state, "index": str(index_path), "findings": []}
-    if data is None:
-        return result
+    return prompt, schema
+
+
+def _apply_structure_advice(result, data, state, schema, snapshot, scope, files):
     advice = result["advisory"]
+    for key in ("duration_seconds", "usage"):
+        if key in state:
+            advice[key] = state[key]
+    advice["status"] = state["status"]
+    if data is None:
+        if state["status"] == "COMPLETED":
+            advice.update(status="ERROR", error="Agent omitted the structure_review result")
+        elif "error" in state:
+            advice["error"] = state["error"]
+        return
     try:
         jsonschema.validate(data, schema)
     except jsonschema.ValidationError as exc:
         advice.update(status="ERROR", error=f"Invalid structure advice ({exc.validator})")
-        return result
+        return
     advice["coverage"] = data["coverage"]
     included = set(files)
     changed = set(scope["changed_files"])
@@ -493,7 +499,7 @@ def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode
             warnings.append("Structure opinion references a path outside the review scope")
             continue
         if (finding["change"] == "changed" and not paths & changed
-                or mode == "diff" and finding["change"] != "changed"):
+                or result["scope"] == "diff" and finding["change"] != "changed"):
             warnings.append("Structure opinion has no applicable changed path")
             continue
         citations = _checked_sources(finding["sources"], snapshot, scope, warnings)
@@ -501,7 +507,6 @@ def _review_structure(step, wf_dir, profile, scope, snapshot, out, adapter, mode
             advice["findings"].append({**finding, "facts": {"status": "NOT_RUN"}})
     if warnings:
         advice.update(status="PARTIAL", warnings=warnings)
-    return result
 
 
 STRUCTURE_FACTS_SCHEMA = {
@@ -909,17 +914,36 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     structure_result = None
     structure_findings = []
     structure_blockers = []
-    if "structure_review" in steps:
-        step = next(item for item in manifest["steps"] if item["id"] == "structure_review")
-        structure_result = _review_structure(step, wf_dir, profile, scope, repo_root, out_path, adapter, structure_scope)
-        steps[step["id"]]["status"] = "COMPLETED"
-        structure_blockers = structure.blockers(structure_result["automatic"])
+    structure_prompt, structure_schema = "", None
+    structure_step = next((item for item in manifest["steps"] if item["id"] == "structure_review"), None)
+    if structure_step:
+        files, excluded = structure.inventory(repo_root, scope["exclusion_patterns"])
+        checks = profile.get("structure_checks", {})
+        automatic = {"status": "NOT_CONFIGURED", "checks": []}
+        if checks != {}:
+            check_schema = structure_step.get("check_schema", "schemas/structure-check.schema.json")
+            automatic = structure.run_checks(repo_root, scope, checks, structure_scope,
+                                             out_path / "structure" / "checks", _load_schema(wf_dir, check_schema))
+        structure_result = {
+            "scope": structure_scope, "exclusion_patterns": scope["exclusion_patterns"],
+            "excluded_paths": excluded, "included_file_count": len(files), "rules_tree": scope["tree"],
+            "automatic": automatic, "advisory": {"status": "NOT_RUN", "findings": []},
+        }
+        structure_prompt, structure_schema = _structure_prompt(
+            structure_step, wf_dir, scope, repo_root, out_path, files, structure_result, adapter)
+        structure_blockers = structure.blockers(automatic)
         structure_findings = structure_result["advisory"]["findings"]
     selection = TasteSelection({"status": "DISABLED" if taste_mode == "off" else "NOT_RUN"})
     if taste_mode != "off" and adapter is not None and not scope["docs_only"]:
         selection = select_taste(wf_dir.parents[1] / "skills" / "code-taste", repo_root, scope["changed_files"])
     taste_record = selection.record
     taste_record["mode"] = taste_mode
+
+    if structure_schema is not None and (scope["docs_only"] or "semantic_review" not in steps):
+        data, record = _run_agent_step(
+            adapter, "structure_review", structure_prompt, structure_schema, repo_root, out_path,
+            int(profile.get("agent_timeout_seconds", 900)), {})
+        _apply_structure_advice(structure_result, data, record, structure_schema, repo_root, scope, files)
 
     if scope["docs_only"]:
         for step in manifest["steps"]:
@@ -968,6 +992,13 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                         schema["$defs"]["finding"]["properties"]["design_question"] = {
                             "type": "string", "description": "Optional design exception to check independently"
                         }
+                    if structure_schema is not None:
+                        # Validate structure independently so it cannot discard valid semantic findings.
+                        schema["properties"]["structure_review"] = {}
+                        prompt += ("\n\n" + structure_prompt +
+                                   "\nReturn the structure result in the `structure_review` field. Include it even "
+                                   "when empty. Keep behavioral findings in the top-level `findings` array."
+                                   "\nStructure result schema:\n" + json.dumps(structure_schema))
                 prompt += selection.prompt(step["id"], taste_mode, grouped)
                 prompt += "\nInspect the pinned Git index with git diff --cached. The input tree is " + scope["tree"]
                 prompt += f"\n\n## Run inputs\n\nRepository root: current directory\nRun output directory: `{out_path}`\n"
@@ -997,6 +1028,10 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
                 data, record = _run_agent_step(adapter, step["id"], prompt, schema, repo_root, out_path, timeout, taste_record)
                 advisory_steps[step["id"]] = record
                 steps[step["id"]]["status"] = record["status"]
+                if step["id"] == "semantic_review" and structure_schema is not None:
+                    structure_data = data.pop("structure_review", None) if data is not None else None
+                    _apply_structure_advice(structure_result, structure_data, record, structure_schema,
+                                            repo_root, scope, files)
                 if data is not None:
                     write_json(out_path / step.get("output", f"{step['id']}.json"), data)
                     if step["id"] == "semantic_review":
@@ -1070,7 +1105,9 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
             candidates = []
         agent_state = "NOT_RUN"
         if semantic is not None or verification is not None:
-            complete = semantic is not None and (not grouped or verification is not None) and not warnings and advisory_steps["semantic_review"]["status"] == "COMPLETED"
+            needs_verification = bool(grouped or structure_findings)
+            complete = (semantic is not None and (not needs_verification or verification is not None)
+                        and not warnings and advisory_steps["semantic_review"]["status"] == "COMPLETED")
             agent_state = "COMPLETED" if complete and taste_record["status"] != "ERROR" else "PARTIAL"
         elif adapter is not None and any(record.get("status") == "ERROR" for record in advisory_steps.values()):
             agent_state = "ERROR"
@@ -1078,7 +1115,8 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
         usable = agent_state in {"COMPLETED", "PARTIAL"} or any(
             state in {"COMPLETED", "PARTIAL"} for state in instrument_states
         )
-        degraded = agent_state in {"PARTIAL", "ERROR"} or any(
+        structure_status = structure_result["advisory"]["status"] if structure_result else "NOT_RUN"
+        degraded = agent_state in {"PARTIAL", "ERROR"} or structure_status in {"PARTIAL", "ERROR"} or any(
             state in {"PARTIAL", "ERROR"} for state in instrument_states
         )
         if usable and not degraded:
@@ -1132,6 +1170,9 @@ def _execute(wf_dir, manifest, profile, scope, repo_root, out_path, adapter, ins
     }
     if structure_result is not None:
         review["structure"] = structure_result
+        advice = structure_result["advisory"]
+        steps["structure_review"]["status"] = advice["status"]
+        write_json(out_path / structure_step.get("output", "structure-advice.json"), advice)
     if scope.get("staged_only_notice"):
         review["scope"]["staged_only_notice"] = scope["staged_only_notice"]
     if adapter_name == "codex":

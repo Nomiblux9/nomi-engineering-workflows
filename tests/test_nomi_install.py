@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 spec = importlib.util.spec_from_file_location("nomi_installer", Path(__file__).resolve().parents[1] / "install.py")
 installer = importlib.util.module_from_spec(spec)
@@ -21,6 +22,21 @@ class InstallerTests(unittest.TestCase):
         self.skills = self.root / "skills"
         self.skills.mkdir()
         self.skill = self.skills / "nomi-code-review"
+
+    def test_archive_and_checkout_install_exclude_evaluation_fixtures(self):
+        checkout = self.root / "installed-source"
+        installer.materialize(checkout)
+        package = installer.build(self.root / "candidate")
+        with ZipFile(package) as archive:
+            files = {name.removeprefix("payload/") for name in archive.namelist()
+                     if name.startswith("payload/")}
+        self.assertEqual(files, {path.relative_to(checkout).as_posix()
+                                 for path in checkout.rglob("*") if path.is_file()})
+        for directory in ("skills/code-taste/evals", "workflows/code-review/evals"):
+            self.assertTrue((installer.ROOT / directory).is_dir())
+            self.assertFalse((checkout / directory).exists())
+        self.assertIn("skills/code-taste/SKILL.md", files)
+        self.assertIn("workflows/code-review/workflow.yaml", files)
 
     def test_managed_upgrade_activates_only_unmodified_previous_skill(self):
         installer.activate_skill(self.skill, None, b"version one")
@@ -56,7 +72,17 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing dependency on PATH: git"):
                 installer.dependencies()
 
-    def test_cleanup_failure_after_activation_preserves_published_runner(self):
+    def test_stale_activation_lock_directory_does_not_block_activation(self):
+        lock = self.skills / ".nomi-code-review-install-lock"
+        lock.mkdir()
+        installer.activate_skill(self.skill, None, b"version one")
+        self.assertEqual(installer.existing_skill(self.skill).partition(installer.MANAGED)[0], b"version one")
+        first = installer.existing_skill(self.skill)
+        installer.activate_skill(self.skill, first, b"version two")
+        self.assertIn(b"version two", installer.existing_skill(self.skill))
+        self.assertTrue(lock.is_file())
+
+    def test_failure_after_activation_preserves_published_runner(self):
         def materialize(source):
             template = source / installer.SKILL
             template.parent.mkdir(parents=True)
@@ -67,12 +93,11 @@ class InstallerTests(unittest.TestCase):
             python.parent.mkdir(parents=True)
             python.touch()
 
-        original_rmdir = Path.rmdir
+        original_activate = installer.activate_skill
 
-        def rmdir(path):
-            if path.name == ".nomi-code-review-install-lock":
-                raise OSError("failed to clean up activation lock")
-            return original_rmdir(path)
+        def activate_then_fail(directory, previous, body):
+            original_activate(directory, previous, body)
+            raise OSError("failed after activation")
 
         home = self.root / "data"
         with (patch.object(installer, "dependencies"),
@@ -80,8 +105,8 @@ class InstallerTests(unittest.TestCase):
               patch.object(installer.venv.EnvBuilder, "create", side_effect=create_venv),
               patch.object(installer.subprocess, "run"),
               patch.object(installer.subprocess, "check_output", return_value="code-review 1.3.0"),
-              patch.object(Path, "rmdir", rmdir)):
-            with self.assertRaisesRegex(OSError, "activation lock"):
+              patch.object(installer, "activate_skill", side_effect=activate_then_fail)):
+            with self.assertRaisesRegex(OSError, "failed after activation"):
                 installer.install(home, self.skills)
 
         content = installer.existing_skill(self.skill)

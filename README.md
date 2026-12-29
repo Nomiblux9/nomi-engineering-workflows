@@ -56,8 +56,9 @@ $nomi-code-review Review the staged changes.
 Nomi reads `.nomi/code-review.yaml` from the target Git root. You can specify
 another profile or output directory. If the profile is missing, Codex proposes
 one based on existing project checks and waits for approval. The default
-workflow runs structure review, applicable project gates, Codex semantic review
-and independent verification when there are candidates. OCR and OpenQodeX are
+workflow runs the applicable project gates and one Codex call for structure and
+semantic review. It calls Codex again when there are candidates or structure
+opinions to verify. OCR and OpenQodeX are
 optional. Reports go under the Nomi user data directory unless you pass
 `--out`. The summary distinguishes the gate verdict from incomplete Codex
 coverage. [Codex adapter details](adapters/codex/README.md)
@@ -127,8 +128,9 @@ Launch `claude` in the target repository and enter one of these requests:
 
 A regular skill invocation selects Claude, OCR, and OpenQodeX. The latter two
 are separate tools with their own prerequisites. The runner invokes Claude
-once for semantic review and again for independent verification when there
-are candidates. For a smaller advisory run, explicitly skip OCR and OpenQodeX.
+once for structure and semantic review and again for independent verification
+when there are candidates or structure opinions. For a smaller advisory run,
+explicitly skip OCR and OpenQodeX.
 The raw CLI runs deterministic checks by default:
 
 ```sh
@@ -221,14 +223,23 @@ you intend to commit.
 
 ## Structure and naming review
 
-The runner starts this step after pinning the snapshot and before the project
-gates. The default `--structure-scope diff` reports issues caused by the change.
+See the [Python, C#, and Java rule index](knowledge/rule-index.md) for rule sources,
+analyzer IDs, and guidance on choosing project gates.
+
+With an Agent adapter, structure review examines directory layout, file names,
+and method or function names against the code and its callers. It shares one
+read-only call with semantic review on code changes. The runner writes separate
+`structure-advice.json` and `semantic-findings.json` results. The default
+`--structure-scope diff` reports issues caused by the change.
 Use `--structure-scope full` for a repository-wide review, including existing
 issues and clean snapshots. Full scope honors the profile's exclusions and is
-independent of the Git snapshot mode. Docs-only changes still run this step.
+independent of the Git snapshot mode. Docs-only changes can run the structure
+portion on its own.
 
-Register a check in a project profile. This example runs a checker delivered
-with the target project:
+Projects can separately register deterministic `structure_checks` when they
+want enforceable rules. The Agent review can run without them. The
+[Python structure template](examples/python-structure/README.md) provides a
+copyable checker, profile, and CLI demo.
 
 ```yaml
 structure_checks:
@@ -259,10 +270,8 @@ an objectively worse result.
 
 New and worsened violations, checker failures, and incomparable results block
 the review. Applicable later gates still run. Unconfigured checks and existing
-violations do not block. When an adapter is selected, a separate read-only
-structure pass starts with the file and symbol index. Its opinions remain
-advisory. The Markdown report and `review.json` display structure results
-separately, including scope, coverage, exclusions, and logs.
+violations do not block. Structure opinions remain advisory. The Markdown report
+and `review.json` display checker outcomes and Agent opinions separately.
 
 ## Choosing a review snapshot
 
@@ -320,20 +329,23 @@ For `code-review`, `workflow.yaml` drives these steps:
 1. `collect_context` — pin the selected Git tree and collect changes,
    project context file, and exclusions. Identify docs-only changes for later
    code gate skipping.
-2. `structure_review` — run configured structure checks and optional Agent
-   advice, including on docs-only changes.
-3. `deterministic_verification` — copy the configured verification source into
+2. `deterministic_verification` — copy the configured verification source into
    a disposable directory and run the L3 project command there. Any non-zero
-   exit, missing tool, or timeout returns deterministic `BLOCKED`.
-4. `semantic_review` — optional agent step via an adapter, response validated
-   against `schemas/findings.schema.json`.
+   exit, missing tool, or timeout returns deterministic `BLOCKED`. Explicitly
+   registered structure checkers run before the project command and also apply
+   to docs-only changes.
+3. `structure_review` — Agent advice about directory layout, file names, and
+   method names. Code changes share the `semantic_review` invocation.
+4. `semantic_review` — optional Agent step collecting behavioral findings in a
+   separate part of the shared response.
 5. `ocr_review` — optional Alibaba Open Code Review via `--instrument ocr`.
 6. `openqodex_review` — optional OpenQodeX via `--instrument openqodex`.
 7. `merge_findings` — group matching paths, lines, normalized titles, entrypoints and
    conflict presence in `candidates.json`. Keep all observations, sources, rule IDs and highest severity.
 8. `verify_findings` — one fresh adapter invocation checks every grouped claim
    against the pinned tree, including tool findings if semantic review failed.
-   Empty input or no adapter skips this step.
+   It also checks the facts of any structure opinions. Empty input or no adapter
+   skips this step.
 9. `filter_findings` — apply independent decisions. A zero-based `duplicate_of`
    can join differently worded claims only to an earlier root with the same
    entrypoint and confirmed or refuted outcome. Conflicts retain both and degrade coverage.

@@ -1,0 +1,15 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "seconds_per_arm": 360,
+  "baseline": "5f41cad2dc78bd9af63e3b5d3eb82144998a16d0",
+  "arm_heads": {
+    "off": "e00f8ab116a5cc8803e78716421dafa91c7449f1",
+    "on": "f0696b7fa6c2c450e7bb70af2f2f09fb8f2bd343"
+  },
+  "sha256": {
+    "prompt.txt": "f1d67f9e5141aeaa753198da53ea7259b680082b6b533acfb22a6e51b2bfd82b",
+    "hidden_checks.py": "bccd6d180ca4d91213feb8b1c7e47add5a27097ed5b2df3f37c10d677a7fd60d",
+    "run.py": "80ecd68a42e319c75bf438599a7d70191cd1a451793e6063eb61f2ac4131aa93"
+  }
+}

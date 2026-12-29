@@ -1,6 +1,6 @@
 schema: 1
 name: code-review
-version: 1.3.0
+version: 1.4.0
 description: Evidence-first local Code Review workflow. The orchestration layer is pstack-inspired methodology encoded in steps and policy; tools below are deterministic or advisory.
 
 inputs:
@@ -20,17 +20,17 @@ steps:
     run: collect_context
     title: Pin review tree and collect goal, exclusions and scope
 
-  - id: structure_review
-    type: structure_review
-    title: Check project structure and naming against the pinned snapshots
-    prompt: steps/02-structure.md
-    response_schema: schemas/structure-advice.schema.json
-    check_schema: schemas/structure-check.schema.json
-
   - id: deterministic_verification
     type: project_gate
     gate: deterministic
     title: Run the project's deterministic verification baseline
+
+  - id: structure_review
+    type: structure_review
+    title: Review directory layout, file names, and method names in the shared Agent call
+    prompt: steps/02-structure.md
+    response_schema: schemas/structure-advice.schema.json
+    output: structure-advice.json
 
   - id: semantic_review
     type: agent
@@ -38,7 +38,7 @@ steps:
     response_schema: schemas/findings.schema.json
     output: semantic-findings.json
     optional: true
-    title: Independent semantic review by an agent adapter
+    title: Run the shared Agent call and collect semantic findings
 
   - id: ocr_review
     type: review_instrument

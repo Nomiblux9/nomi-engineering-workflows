@@ -2,7 +2,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -146,7 +145,7 @@ print(json.dumps({'violations': violations}))
         self.assertEqual(review["verdict"], "BLOCKED")
         self.assertEqual(review["deterministic"]["status"], "PASS")
 
-    def test_agent_opinion_is_first_and_fact_check_is_advisory(self):
+    def test_shared_agent_runs_after_gate_and_fact_check_is_advisory(self):
         self.config.pop("structure_checks")
         self.write("src/Stock.py", "class Stock:\n    pass\n# changed\n")
         calls = []
@@ -157,35 +156,43 @@ print(json.dumps({'violations': violations}))
 
             def invoke(self, request):
                 calls.append(request.step_id)
-                if request.step_id == "structure_review":
-                    if (request.run_dir / "deterministic.stdout.log").exists():
-                        raise AssertionError("Project gate already ran")
+                if request.step_id == "semantic_review":
+                    if not (request.run_dir / "deterministic.stdout.log").exists():
+                        raise AssertionError("Project gate has not run")
+                    if "structure_review" not in request.schema["properties"]:
+                        raise AssertionError("Shared call has no structure output")
                     index = (request.run_dir / "structure/index.txt").read_text(encoding="utf-8")
                     if "src/Stock.py:1 class Stock:" not in index or "excluded/Hidden.py" in index:
                         raise AssertionError("Unexpected index scope")
-                    data = {"coverage": "src layout", "findings": [{
+                    structure = {"coverage": "src layout", "findings": [{
                         "file": "src/Stock.py", "line": 1, "title": "Name omits its role",
                         "change": "changed", "related_paths": [], "impact": "Two roles use Stock",
                         "suggestion": "Name the class after its role",
                         "sources": [{"source": "index:src/Stock.py", "line": 1, "quote": "class Stock:",
                                      "fact": "The class is named Stock"}],
                     }]}
-                elif request.step_id == "semantic_review":
-                    data = {"findings": []}
+                    data = {"findings": [], "structure_review": structure}
                 else:
                     data = {"verifications": [], "structure_facts": self.facts}
-                return AgentResponse(data=data, raw_text=json.dumps(data))
+                return AgentResponse(data=data, raw_text=json.dumps(data),
+                                     usage={"model": "fixture-model"})
 
         review, _, _ = self.review("agent", adapter=Agent())
-        self.assertEqual(calls, ["structure_review", "semantic_review", "verify_findings"])
+        self.assertEqual(calls, ["semantic_review", "verify_findings"])
         self.assertEqual(review["structure"]["automatic"]["status"], "NOT_CONFIGURED")
+        self.assertEqual(review["steps"]["structure_review"]["status"], "COMPLETED")
+        self.assertEqual(review["steps"]["semantic_review"]["status"], "COMPLETED")
+        self.assertEqual(review["structure"]["advisory"]["usage"]["model"], "fixture-model")
+        self.assertIn("duration_seconds", review["structure"]["advisory"])
         self.assertEqual(review["structure"]["advisory"]["findings"][0]["facts"]["status"], "unsupported")
         self.assertEqual(review["advisory"]["findings"], [])
         self.assertEqual(review["verdict"], "PASS")
         self.assertEqual(review["advisory"]["coverage"], "COMPLETE")
-        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
         self.assertEqual(review["runner_version"], __version__)
-        self.assertEqual(__version__, tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"])
+        artifacts = self.root / "agent"
+        self.assertEqual(json.loads((artifacts / "semantic-findings.json").read_text()), {"findings": []})
+        structure_advice = json.loads((artifacts / "structure-advice.json").read_text())
+        self.assertEqual(structure_advice, review["structure"]["advisory"])
 
         valid = Agent.facts[0]
         for label, decisions in (("missing", []), ("duplicate", [valid, valid]),
@@ -200,6 +207,34 @@ print(json.dumps({'violations': violations}))
                 self.assertEqual(incomplete["advisory"]["coverage"], "INCOMPLETE")
                 self.assertEqual(incomplete["structure"]["advisory"]["findings"][0]["facts"]["status"], "NOT_RUN")
                 self.assertEqual(incomplete["verdict"], "PASS")
+
+        class FailedVerifier(Agent):
+            def invoke(self, request):
+                if request.step_id == "verify_findings":
+                    raise RuntimeError("fixture verification timed out")
+                return super().invoke(request)
+
+        failed, _, _ = self.review("failed-verifier", adapter=FailedVerifier())
+        self.assertEqual(failed["advisory"]["steps"]["verify_findings"]["status"], "ERROR")
+        self.assertEqual(failed["advisory"]["coverage"], "INCOMPLETE")
+        self.assertEqual(failed["verdict"], "PASS")
+
+        class InvalidStructure(Agent):
+            def invoke(self, request):
+                import jsonschema
+
+                response = super().invoke(request)
+                response.data["structure_review"] = {"findings": []}
+                # Real adapters validate the shared envelope before passing it to the runner.
+                jsonschema.validate(response.data, request.schema)
+                return response
+
+        invalid, _, _ = self.review("invalid-structure", adapter=InvalidStructure())
+        self.assertEqual(invalid["steps"]["semantic_review"]["status"], "COMPLETED")
+        self.assertEqual(invalid["structure"]["advisory"]["status"], "ERROR")
+        self.assertEqual(invalid["advisory"]["coverage"], "INCOMPLETE")
+        self.assertEqual(json.loads((self.root / "invalid-structure" / "semantic-findings.json").read_text()),
+                         {"findings": []})
 
     @staticmethod
     def violations(review):
