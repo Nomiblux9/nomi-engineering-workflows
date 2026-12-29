@@ -24,6 +24,6 @@ record Page(int offset, int limit) {
 - 复用 Builder 时，第二次加入字段不能改写第一次的结果。List.copyOf 拒绝 null 元素，且只复制容器语义。不要无意改变原来的元素契约。
 - 删除公共 Builder 前查生成代码、反序列化配置及外部调用。可先保留兼容入口，将校验集中到最终类型。
 
-**验证**　分别检查缺必填项、显式默认值、非法组合、两种构造路径及连续构造两次。CR 应给出具体非法产物、默认值漂移或共享引用路径。
+**验证**　分别检查缺必填项、显式默认值、非法组合、两种构造路径及连续构造两次。判断要落到具体的非法产物、默认值漂移或共享引用路径，不能只看构造器代码是否相似。
 
 参考 [JDK 17 记录类](https://docs.oracle.com/en/java/javase/17/language/records.html) · [List.copyOf](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html) · [建造者](../../patterns/builder.md)

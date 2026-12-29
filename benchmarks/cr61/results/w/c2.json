@@ -1,1 +1,0 @@
-{"findings":[{"file":"MoreLinq/Unfold.cs","line":74,"title":"Unfold 的多个枚举器共享可变状态","evidence":"局部函数写回捕获的外层 state。对同一 Unfold(0, x => x, x => x < 2, x => x + 1, x => x) 连续完整枚举两次，首次得到 [0,1] 后 state 已为 2，第二次为空，交错枚举也会互相影响。","suggestion":"在局部迭代器内用初始 state 初始化独立变量，生成和更新都使用该变量。","severity":"high","verification":{"method":"agent-review","status":"unverified"}}],"constraint_candidates":[]}

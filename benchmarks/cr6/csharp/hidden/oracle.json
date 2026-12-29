@@ -1,6 +1,0 @@
-[
-  {"id":"C1","file":"SampleWriter.cs","line":9,"cause":"驱动在回调返回后覆写缓冲区，Reading 只保留 ReadOnlyMemory 视图，离线队列投递被篡改的样本。可定位 Append 或 Outbox.cs 的 Reading 入队边界，需说明缺少快照和复用后果。"},
-  {"id":"C2","file":"Delivery.cs","line":19,"cause":"多收件端时，多播委托仅返回最后一个 Task。首端未完成或异步失败而末端成功时，后续收件端提前开始，Outbox 还会提前出队丢失重试机会。可定位 dispatch 调用或第 15 行绑定并说明遗漏等待。"},
-  {"id":"C3","file":"Subscription.cs","line":13,"cause":"订阅的是以 handler 为目标的 Invoke 方法，退订使用原 handler，委托不相等。关闭后复用驱动会继续向旧会话投递，产生错误设备记录。第 12 或 13 行均可。"},
-  {"id":"C4","file":"Outbox.cs","line":10,"cause":"每次 Drain 调用 ToPacket 重新生成记录编号，收件端已落库但回执丢失时，同一队首重试无法去重导致重复写入。可定位 ToPacket 或第 24 行转换。"}
-]

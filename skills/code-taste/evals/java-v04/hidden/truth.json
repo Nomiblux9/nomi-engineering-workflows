@@ -1,8 +1,0 @@
-{
-  "Alias": "5-6: 显式 null 清空被吞，原值保留",
-  "Batch": "4: 不可变列表导致 Host.withFooter 追加失败",
-  "Bundle": "4: 浅拷贝使旧快照被编辑器或列表持有者改变",
-  "Catalog": "7: 赢家选择前移除撤回项使旧版复活",
-  "Delivery": "8-10: 写失败被 handle 转为成功",
-  "Route": "8: JDK 代理不能强转 LocalResolver"
-}

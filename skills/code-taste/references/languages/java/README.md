@@ -8,40 +8,16 @@
 | 把循环改成 Stream | 结果正确时，必要动作是否仍可能被跳过？ | [002 Stream](streams.md) |
 | 新增 DTO 与映射 | 哪个字段的语义、可见范围或版本发生变化？ | [003 DTO](dto.md) |
 | 为值对象加 Builder | 输入什么时候齐备，谁保证最终产物合法？ | [004 Builder](builder.md) |
+| 方法可能找不到结果，或准备把 Optional 放进字段、参数 | 缺失与失败如何区分 → 调用方如何使用 → 空集合是否足够 | [005 Optional](optional.md) |
 | 将业务步骤改成一组 Lambda | 哪个行为确实可换，谁观察错误和完成信号？ | [006 函数式接口](functions.md) |
+| record 或值对象作为键、equals/hashCode 或复制后修改集合 | 身份还是值 → 可变字段 → 哈希是否稳定 | [007 值相等与哈希](value-equality.md) |
 
-005 留给 Optional 专题。多个信号同时出现时，优先追查造成实际代价的那一个。例如错误在转换时引入，即使转换写在 Stream 内也先看 DTO。避免为同一根因生成多条建议。
+编号是语言页的分类。多个信号同时出现时，优先追查造成实际代价的那一个。例如错误在转换时引入，即使转换写在 Stream 内也先看 DTO。避免为同一根因做重复改动。
 
-## 只读 CR 示例
+## Stream 改写是否改变行为
 
 下面是虚构的 ExportJob.java 变更，约定 send 是同步操作，正常返回表示成功。第 42 行改为 `return rows.stream().peek(sender::send).count();`，rows 是 ArrayList，调用者用返回值确认发送数量。
 
-```json
-{
-  "findings": [{
-    "file": "ExportJob.java",
-    "line": 42,
-    "severity": "high",
-    "category": "bug",
-    "title": "发送步骤可能被省略，返回值仍显示全部发送",
-    "evidence": "输入列表长度已知，peek 不改变元素数量。count 可以直接使用长度，调用方仍会把长度当成成功数。用三个元素和记录调用次数的 sender 对照返回值即可验证。",
-    "suggestion": "按顺序调用 send，成功后再累加。测试重复项、空列表和第二项失败时的实际发送记录。",
-    "verification": {"method": "code-trace", "status": "unverified"},
-    "taste_ids": ["JAVA-TASTE-002"]
-  }]
-}
-```
+先问：只替换内部实现，调用者观察到的结果还一样吗？输入列表长度已知，peek 不改变元素数量，count 可以直接使用长度，调用方仍会把长度当成成功数。若 send 承担必需副作用，它可能被跳过或被并行流打乱顺序，应改为按顺序执行并成功后再累加。用重复项、空列表和第二项失败时的实际发送记录验证。
 
-若 peek 只用于允许缺失的调试观察，且返回值只表示输入数量，不报告上述缺陷。真实 CR 沿用项目的 rule_id、位置、严重性与格式，不能把示例当作真实代码证据。
-
-## 可执行示例
-
-[JavaTasteExamples.java](../../../evals/java/JavaTasteExamples.java) 用标准库覆盖上述五类决策。从仓库根目录运行以下命令，编译产物写到临时目录。
-
-```sh
-out=$(mktemp -d)
-javac --release 17 -Xlint:all -Werror -d "$out" skills/code-taste/evals/java/JavaTasteExamples.java &&
-java -cp "$out" JavaTasteExamples
-```
-
-检查代理对象的可用类型、Stream 的观察次数与实际遍历、DTO 公开字段、Builder 快照隔离、写入异常与异步完成信号。观察次数允许随 JDK 实现变化。示例不覆盖真实项目的 DI、数据库或 JSON 序列化，也不用于盲测。
+若 peek 只用于允许缺失的调试观察，且返回值只表示输入数量，这不是问题。不能只因为出现 peek 就认定缺陷；要核对调用方的实际契约和输入。

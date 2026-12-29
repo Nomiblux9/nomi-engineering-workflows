@@ -1,0 +1,14 @@
+{
+  "name": "nomi-engineering-workflows",
+  "description": "Skills for architecture-focused code review and contract-led code changes.",
+  "owner": {
+    "name": "Nomiblux9"
+  },
+  "plugins": [
+    {
+      "name": "nomi-skills",
+      "source": "./",
+      "description": "Two skills: code-review and code-taste."
+    }
+  ]
+}

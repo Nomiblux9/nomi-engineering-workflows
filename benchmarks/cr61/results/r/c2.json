@@ -1,1 +1,0 @@
-{"findings":[{"file":"MoreLinq/Unfold.cs","line":74,"title":"重复枚举 Unfold 会沿用上次终态","evidence":"局部迭代器改写捕获的外层 state，原实现每个枚举器有独立参数。对 Unfold(0,x=>x,x=>x<2,x=>x+1,x=>x) 同一结果连续枚举两次，第一次得到 [0,1]，第二次从 2 开始直接结束。","suggestion":"在局部迭代器内初始化 current = state，仅读写 current。","taste_ids":["TASTE-03","CS-TASTE-001"],"severity":"medium","verification":{"method":"agent-review","status":"unverified"}}]}

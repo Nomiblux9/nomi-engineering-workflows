@@ -23,6 +23,6 @@ record OrderResponse(String id, long cents, String currency) {
 - 部分更新区分“未提供”和“显式清空”。若中间构造把二者都写成 null，删除冗余转换或保留能表达差异的输入类型。
 - record 提供浅层不可变性。若交付后列表不应随源对象改变，按契约复制，并检查元素本身是否可变。映射生成器只能减轻写法，无法决定边界。
 
-**验证**　用非默认币种、零金额、缺失值及内部字段构造样本。检查实际输出字段和单位，若有序列化框架再检查线上格式。CR 给出在哪一步丢字段或泄漏内部信息的证据。只有类型名相似时不报。
+**验证**　用非默认币种、零金额、缺失值及内部字段构造样本。检查实际输出字段和单位，若有序列化框架再检查线上格式。需要定位在哪一步丢字段或泄漏内部信息；只有类型名相似不足以构成问题。
 
 参考 [JDK 17 Record](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Record.html) · [适配器](../../patterns/adapter.md) · [边界 TASTE-04](../../principles/04-boundary.md)

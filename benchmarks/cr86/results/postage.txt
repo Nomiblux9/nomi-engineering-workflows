@@ -1,2 +1,0 @@
-base empty|nonempty = 0|2
-index empty|nonempty = 1|2

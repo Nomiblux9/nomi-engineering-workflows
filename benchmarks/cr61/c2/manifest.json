@@ -1,8 +1,0 @@
-{
-  "repo": "morelinq",
-  "parent": "c5d8b8ad73505fbff36e8de7bf64c5ede605fb26",
-  "commit": "8fbb540fd140b6d0008120c37abd00e129203cc6",
-  "fix": "034ba56bd6e459bb7dde418eea6d921adaa557d1",
-  "paths": ["MoreLinq/Generate.cs", "MoreLinq/Pairwise.cs", "MoreLinq/Unfold.cs"],
-  "context": "从一次批量重构中选取三个序列操作符。作者把私有迭代器移到调用点附近，用局部函数简化参数传递。审查范围为这三个操作符的行为兼容性。"
-}

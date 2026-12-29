@@ -22,6 +22,6 @@ public interface IUserLookup
 - 检查装饰器、动态代理、依赖扫描、配置、插件、外部包与架构测试。仓内引用少无法证明公共接口没有消费者。构造函数注入本身也不要求每个服务都有自定义接口。
 - 测试替身若只验证内部调用顺序，先看能否直接验证结果。若它隔离时钟、昂贵 I/O 或不可控失败，已有明确价值。
 
-**验证**　走真实注册入口解析服务，执行一条成功和一条失败路径。若要简化，确认原有生命周期、装饰顺序、替身和项目依赖方向不变。CR 应指出新增接口使哪个具体变化扩散，或哪项外部细节穿透了边界。
+**验证**　走真实注册入口解析服务，执行一条成功和一条失败路径。若要简化，确认原有生命周期、装饰顺序、替身和项目依赖方向不变。新增接口是否值得，要看它使哪个具体变化扩散，或哪项外部细节穿透了边界。
 
 参考 [C# 接口契约](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/interfaces)、[.NET 依赖注入指南](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection-guidelines)。

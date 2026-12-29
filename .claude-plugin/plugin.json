@@ -1,0 +1,15 @@
+{
+  "name": "nomi-skills",
+  "displayName": "Nomi Skills",
+  "version": "0.3.0",
+  "description": "Evidence-first code review and contract-led coding and refactoring skills.",
+  "author": {
+    "name": "Nomiblux9"
+  },
+  "repository": "https://github.com/Nomiblux9/nomi-engineering-workflows",
+  "keywords": [
+    "code-review",
+    "code-taste",
+    "agent-skills"
+  ]
+}

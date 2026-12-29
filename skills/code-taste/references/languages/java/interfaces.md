@@ -19,6 +19,6 @@ interface StockLookup {
 
 JDK 动态代理通过接口分派。消费者改为依赖实现类，原来的代理对象可能无法注入。也要检查已发布 API、模块导出、ServiceLoader 配置与外部实现。不能仅凭仓内搜索只有一个 Impl 就删除接口。真正的成本可能是接口过宽，应先缩小消费者依赖。
 
-**验证**　用项目真实装配入口获取服务，核对调用仍经过所需代理、事务或缓存。用已有替身验证缺货和不可用两条路径。CR 指出本次改动导致的签名扩散、依赖反转失效或装配失败，避免只要求改类名。
+**验证**　用项目真实装配入口获取服务，核对调用仍经过所需代理、事务或缓存。用已有替身验证缺货和不可用两条路径。改动依据应落到具体的签名扩散、依赖反转失效或装配失败，不能只为了改类名而删除接口。
 
 参考 [JDK 17 Proxy](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/reflect/Proxy.html) · [适配器](../../patterns/adapter.md) · [抽象 TASTE-02](../../principles/02-abstraction.md)

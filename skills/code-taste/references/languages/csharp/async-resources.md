@@ -38,6 +38,6 @@ async Task CopyAsync(string path, Stream output, CancellationToken ct)
 
 用可控流或任务暂停 I/O，先确认资源仍有效，再分别完成、抛错和取消。检查自有资源恰好释放一次，借用流仍可用。共享任务用两个等待者，一方退出后另一方仍能完成；两方都退出时验证所有者仍会处理故障。不要只测同步完成的内存路径。
 
-若调用方使用 CR-ASYNC-001，漏传令牌沿用该 rule_id 并核对重载和有意隔离。CA2016 只能支持传播判断，不能证明资源释放时机。提前释放与漏传令牌有独立触发路径时分别记录。
+CA2016 只能支持传播判断，不能证明资源释放时机。提前释放与漏传令牌可能有独立触发路径，需要分别验证。
 
 参考 [using 与 await using](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/using)、[Task.WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync)、[CA2016](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2016)、[容器释放责任](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection-guidelines)。
