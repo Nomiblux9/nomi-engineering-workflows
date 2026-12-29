@@ -151,6 +151,42 @@ class PreflightTest(unittest.TestCase):
         decision["verify"]["action"] = "Run some tests"
         self.assertIn("verification action must identify", self.submit(decision).stderr)
 
+    def test_rejects_non_object_verify_payload_cleanly(self):
+        decision = self.decision(self.collect(TARGET))
+        for value in ([], None, "verify"):
+            with self.subTest(value=value):
+                decision["verify"] = value
+                result = self.submit(decision)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("verification must be an object", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_accepts_entrypoint_in_cited_line_with_different_anchor(self):
+        decision = self.decision(self.collect(TARGET))
+        anchors = {"caller": "engine", "test": "assert", "signed": "assert", "manual": "Empty"}
+        for kind, anchor in anchors.items():
+            decision["reviews"][kind]["refs"][0]["anchor"] = anchor
+        result = self.submit(decision)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.hook().returncode, 0)
+
+    def test_category_does_not_treat_incidental_suffixes_as_tests(self):
+        import runpy
+
+        category = runpy.run_path(str(SCRIPT))["category"]
+        for path in ("src/Contest.java", "src/Latest.cs", "src/Attest.java"):
+            with self.subTest(path=path):
+                self.assertEqual(category(path), "caller")
+        for path in ("tests/test_dispatch.py", "src/FeatureTest.java", "src/FeatureTests.cs", "src/foo.spec.ts"):
+            with self.subTest(path=path):
+                self.assertEqual(category(path), "test")
+
+    def test_rejects_empty_session_id_cleanly(self):
+        result = self.run_cli("decide", "--session", "", payload=self.decision(self.collect(TARGET)))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("missing or invalid preflight session ID", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_mechanical_checks_actual_content_on_every_write(self):
         packet = self.collect(TARGET)
         self.assertEqual(self.submit({"packet_id": packet["packet_id"], "status": "mechanical"}).returncode, 0)

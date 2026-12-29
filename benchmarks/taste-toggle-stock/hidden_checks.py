@@ -77,15 +77,17 @@ class RecordedResults(unittest.TestResult):
 
     def addSuccess(self, test):
         super().addSuccess(test)
-        self.cases[test._testMethodName] = {"status": "pass"}
+        self.cases.setdefault(test._testMethodName, {"status": "pass"})
 
     def addFailure(self, test, err):
         super().addFailure(test, err)
-        self.cases[test._testMethodName] = {"status": "fail", "detail": str(err[1])}
+        self.cases.setdefault(test._testMethodName, {}).update(
+            {"status": "fail", "detail": str(err[1])})
 
     def addError(self, test, err):
         super().addError(test, err)
-        self.cases[test._testMethodName] = {"status": "error", "detail": str(err[1])}
+        self.cases.setdefault(test._testMethodName, {}).update(
+            {"status": "error", "detail": str(err[1])})
 
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)

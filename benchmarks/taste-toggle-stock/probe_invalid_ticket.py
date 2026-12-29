@@ -13,7 +13,7 @@ def call_twice(ticket_fields):
         try:
             status, response = accept_transfer(store, "A", "X", body)
             results.append({"status": status, "body": response})
-        except TypeError as error:
+        except Exception as error:
             results.append({"exception": type(error).__name__, "message": str(error)})
     return {"responses": results, "source_remaining": store.balance("A", "p", "bolt"),
             "destination_total": store.balance("A", "q", "bolt")}

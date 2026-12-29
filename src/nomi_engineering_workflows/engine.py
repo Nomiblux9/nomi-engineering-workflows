@@ -474,6 +474,9 @@ def _structure_prompt(step, wf_dir, scope, snapshot, out, files, result, adapter
 
 def _apply_structure_advice(result, data, state, schema, snapshot, scope, files):
     advice = result["advisory"]
+    for key in ("duration_seconds", "usage"):
+        if key in state:
+            advice[key] = state[key]
     advice["status"] = state["status"]
     if data is None:
         if state["status"] == "COMPLETED":

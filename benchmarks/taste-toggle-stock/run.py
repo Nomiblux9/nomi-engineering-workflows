@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import time
 
 
@@ -23,13 +22,16 @@ GIT_ENV = {**os.environ, "GIT_AUTHOR_DATE": "2026-12-01T00:00:00Z",
 
 
 def git(repo, *args):
-    return subprocess.check_output(["git", "-C", str(repo), *args], env=GIT_ENV)
+    return subprocess.check_output(
+        ["git", "-C", str(repo), "-c", "commit.gpgsign=false", *args], env=GIT_ENV)
 
 
 def prepare(folder):
     folder.mkdir()
     base = folder / "baseline"
-    shutil.copytree(HERE / "fixture", base)
+    shutil.copytree(HERE / "fixture", base,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (base / ".gitignore").write_text("__pycache__/\n*.py[cod]\n", encoding="utf-8")
     git(base, "init", "-q")
     git(base, "config", "user.name", "Evaluation Fixture")
     git(base, "config", "user.email", "fixture@example.invalid")
@@ -85,15 +87,22 @@ def observed_events(folder, arm):
     for line in (folder / f"{arm}.events.jsonl").read_text().splitlines():
         if not line.startswith("{"):
             continue
-        event = json.loads(line)
-        if event["type"] == "turn.completed":
-            evidence["usage"] = event["usage"]
-        if event["type"] == "item.completed":
-            item = event["item"]
-            if item["type"] == "command_execution":
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "turn.completed":
+            evidence["usage"] = event.get("usage")
+        if event.get("type") == "item.completed":
+            item = event.get("item")
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "command_execution" and isinstance(item.get("command"), str):
                 command = re.sub(r"^.*?/bin/(?:zsh|bash) -lc ", "", item["command"])
                 evidence["commands"].append({"command": command, "exit_code": item.get("exit_code")})
-            if item["type"] == "file_change":
+            if item.get("type") == "file_change" and isinstance(item.get("changes"), list):
                 evidence["changed_files"].extend(item["changes"])
     return evidence
 

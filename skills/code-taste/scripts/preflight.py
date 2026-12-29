@@ -48,7 +48,8 @@ def category(path):
     words = set(re.findall(r"[a-z]+", p.as_posix()))
     if words & {"approval", "acceptance", "signed", "signoff"}:
         return "signed"
-    if words & {"test", "tests", "spec"} or p.stem.endswith(("test", "tests")):
+    original_stem = Path(path).stem
+    if words & {"test", "tests", "spec"} or re.search(r"(?<=[A-Za-z0-9])(?:Test|Tests)$", original_stem):
         return "test"
     if p.suffix in {".csv", ".json", ".yaml", ".yml", ".toml", ".ini", ".properties"}:
         if words & {"channel", "channels", "mapping", "versions", "matrix"}:
@@ -236,7 +237,10 @@ def decide(repo, packet, decision, *, validate_scope=True):
     entrypoint = decision["entrypoint"]
     if entrypoint not in packet["symbols"]:
         raise ValueError("collect evidence using the decision's entrypoint as a search symbol")
+    symbol = re.compile(rf"(?<!\w){re.escape(entrypoint)}(?!\w)")
     verify = decision["verify"]
+    if not isinstance(verify, dict):
+        raise ValueError("verification must be an object")
     for field in ("action", "expected"):
         required_text(verify.get(field), f"verification {field}")
     reviews = decision["reviews"]
@@ -268,7 +272,7 @@ def decide(repo, packet, decision, *, validate_scope=True):
             required_text(anchor, f"{kind} citation anchor")
             if not re.search(rf"(?<!\w){re.escape(anchor)}(?!\w)", quote):
                 raise ValueError(f"citation does not contain its contract anchor: {anchor}")
-            if kind in {"caller", "test", "signed", "manual"} and anchor == entrypoint:
+            if kind in {"caller", "test", "signed", "manual"} and symbol.search(current[line - 1]):
                 entrypoint_quotes.append(current[line - 1])
             if decision.get("reason_ref") == {"id": ref["id"], "line": line}:
                 reason_cited = True
@@ -293,7 +297,6 @@ def decide(repo, packet, decision, *, validate_scope=True):
             raise ValueError("cite a caller, test, signed source or manual line naming the entrypoint, or record blocked_gap")
         if not reason_cited:
             raise ValueError("reason_ref must identify a reviewed citation supporting the reason")
-        symbol = re.compile(rf"(?<!\w){re.escape(entrypoint)}(?!\w)")
         for path in packet["targets"] if validate_scope else ():
             path_token = re.compile(rf"(?<![\w/.-]){re.escape(path)}(?![\w/.-])")
             if not (any(symbol.search(line) for line in read_lines(repo, path))
@@ -319,154 +322,7 @@ def check_mechanical(tool, inputs, file):
         raise ValueError("mechanical mode requires valid Python before and after") from error
 
 
-def delivery_parser():
-    parser = argparse.ArgumentParser(prog="git-deliver")
-    commands = parser.add_subparsers(dest="operation", required=True)
-    commands.add_parser("stage").add_argument("paths", nargs="+")
-    commit = commands.add_parser("commit")
-    commit.add_argument("--head", required=True)
-    commit.add_argument("--tree", required=True)
-    commit.add_argument("--message", required=True)
-    commit.add_argument("--trailer", action="append", default=[])
-    commands.add_parser("push").add_argument("--head", required=True)
-    pull_request = commands.add_parser("pr")
-    pull_request.add_argument("--base", default="main")
-    pull_request.add_argument("--title", required=True)
-    pull_request.add_argument("--body", required=True)
-    return parser
-
-
-DELIVERY_OID = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})\Z")
-GITHUB_REMOTE = re.compile(
-    r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
-    r"([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?\Z"
-)
-
-
-def delivery_git(repo, *args, absent=False):
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1",
-               GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes")
-    result = subprocess.run(
-        ["/usr/bin/git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
-         "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "protocol.allow=never",
-         "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always",
-         *args], cwd=repo, env=env, capture_output=True, timeout=90,
-    )
-    if absent and result.returncode == 1:
-        return b""
-    if result.returncode:
-        raise ValueError(f"git {args[0]} failed: {os.fsdecode(result.stderr).strip()}")
-    return result.stdout
-
-
-def delivery_branch(repo):
-    root = Path(os.fsdecode(delivery_git(repo, "rev-parse", "--show-toplevel").rstrip(b"\n")))
-    if root.resolve() != repo:
-        raise ValueError("the Git worktree differs from the approved project")
-    ref = os.fsdecode(delivery_git(repo, "symbolic-ref", "HEAD").strip())
-    if not ref.startswith("refs/heads/") or ref in {"refs/heads/main", "refs/heads/master"}:
-        raise ValueError("Git delivery requires a checked-out feature branch")
-    return ref
-
-
-def delivery_git_path(repo, name):
-    path = os.fsdecode(delivery_git(repo, "rev-parse", "--git-path", name).rstrip(b"\n"))
-    return repo / path
-
-
-def check_delivery_hooks(repo, *hooks):
-    # Refuse repositories which need hooks instead of omitting their validation.
-    if git(repo, "config", "--get", "core.hooksPath", no_match=True):
-        raise ValueError("configured Git hooks require the regular Git workflow")
-    for name in hooks:
-        if os.access(delivery_git_path(repo, f"hooks/{name}"), os.X_OK):
-            raise ValueError(f"the {name} hook requires the regular Git workflow")
-
-
-def stage_delivery_paths(repo, paths):
-    check_delivery_hooks(repo, "post-index-change")
-    for name in paths:
-        path = Path(name)
-        if (path.is_absolute() or name != path.as_posix() or not path.parts
-                or any(part in {"..", ".git"} for part in path.parts)
-                or (repo / path).resolve() != repo / path or (repo / path).is_dir()):
-            raise ValueError(f"expected an explicit project file: {name}")
-        if not (repo / path).is_file():
-            tracked = delivery_git(repo, "ls-files", "-z", "--", name).split(b"\0")
-            if os.fsencode(name) not in tracked:
-                raise ValueError(f"expected an existing or tracked deleted file: {name}")
-    staged = delivery_git(repo, "diff", "--cached", "--name-only", "--no-renames", "-z", "--")
-    if set(staged.rstrip(b"\0").split(b"\0")) - {b"", *map(os.fsencode, paths)}:
-        raise ValueError("the Git index already contains changes outside the requested files")
-    filters = delivery_git(repo, "check-attr", "-z", "filter", "--", *paths).split(b"\0")
-    if any(value not in {b"unspecified", b"unset"} for value in filters[2::3]):
-        raise ValueError("a requested path uses a Git filter and requires the regular Git workflow")
-    delivery_git(repo, "add", "--", *paths)
-    return {"head": os.fsdecode(delivery_git(repo, "rev-parse", "HEAD").strip()),
-            "tree": os.fsdecode(delivery_git(repo, "write-tree").strip()), "paths": paths}
-
-
-def commit_delivery_tree(repo, ref, args):
-    check_delivery_hooks(repo, "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "reference-transaction")
-    if any(delivery_git_path(repo, marker).exists() for marker in
-           ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer")):
-        raise ValueError("finish the Git operation in progress before using Git delivery")
-    head = os.fsdecode(delivery_git(repo, "rev-parse", ref).strip())
-    tree = os.fsdecode(delivery_git(repo, "write-tree").strip())
-    if (args.head, args.tree) != (head, tree):
-        raise ValueError("the branch or staged tree changed after review")
-    if delivery_git(repo, "rev-parse", f"{head}^{{tree}}").strip() == os.fsencode(tree):
-        raise ValueError("the staged tree has no changes")
-    trailers = [word for trailer in args.trailer for word in ("--trailer", trailer)]
-    commit = os.fsdecode(delivery_git(repo, "commit-tree", tree, "-p", head, "-m", args.message, *trailers).strip())
-    delivery_git(repo, "update-ref", "-m", "commit: Code Taste Git delivery", ref, commit, head)
-    return {"commit": commit, "branch": ref.removeprefix("refs/heads/")}
-
-
-def github_delivery(repo, ref, args):
-    urls = os.fsdecode(delivery_git(repo, "remote", "get-url", "--push", "--all", "origin")).splitlines()
-    remote = GITHUB_REMOTE.fullmatch(urls[0]) if len(urls) == 1 else None
-    if not remote:
-        raise ValueError("origin must have exactly one canonical github.com push URL")
-    slug = "/".join(remote.groups())
-    if args.operation == "push":
-        check_delivery_hooks(repo, "pre-push", "reference-transaction")
-        if os.fsdecode(delivery_git(repo, "rev-parse", ref).strip()) != args.head:
-            raise ValueError("the branch changed before push")
-        delivery_git(repo, "push", "--no-follow-tags", "--recurse-submodules=no", "origin", f"{args.head}:{ref}")
-        return {"remote": slug, "branch": ref.removeprefix("refs/heads/"), "pushed": args.head}
-    delivery_git(repo, "check-ref-format", f"refs/heads/{args.base}")
-    branch = ref.removeprefix("refs/heads/")
-    if args.base == branch:
-        raise ValueError("the PR base and source must differ")
-    result = subprocess.run(
-        ["gh", "pr", "create", "--repo", f"github.com/{slug}", "--head", branch,
-         "--base", args.base, f"--title={args.title}", f"--body={args.body}"],
-        cwd=repo, env={**os.environ, "GH_PROMPT_DISABLED": "1"}, capture_output=True, text=True, timeout=90,
-    )
-    if result.returncode:
-        raise ValueError(f"gh pr create failed: {result.stderr.strip()}")
-    return {"url": result.stdout.strip()}
-
-
-def run_delivery(repo, argv):
-    args = delivery_parser().parse_args(argv)
-    for name in ("head", "tree"):
-        if hasattr(args, name) and not DELIVERY_OID.fullmatch(getattr(args, name)):
-            raise ValueError(f"--{name} requires a full Git object ID")
-    with session_lock(state_path(repo, "git-delivery")):
-        ref = delivery_branch(repo)
-        if args.operation == "stage":
-            result = stage_delivery_paths(repo, args.paths)
-        elif args.operation == "commit":
-            result = commit_delivery_tree(repo, ref, args)
-        else:
-            result = github_delivery(repo, ref, args)
-    print(json.dumps(result))
-
-
-def shell_hook(repo, payload, enable_git_delivery=False):
+def shell_hook(repo, payload):
     inputs = payload["tool_input"]
     command = inputs["command"]
     script = Path(__file__).resolve()
@@ -603,7 +459,7 @@ def main():
             hook(json.load(sys.stdin))
             return 0
         repo = project(args.repo)
-        state = state_path(repo, args.session) if args.session else None
+        state = state_path(repo, args.session) if args.session is not None else None
         with session_lock(state) if state else nullcontext():
             run_decision_command(repo, state, args)
         return 0

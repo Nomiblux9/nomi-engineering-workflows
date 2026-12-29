@@ -174,13 +174,16 @@ print(json.dumps({'violations': violations}))
                     data = {"findings": [], "structure_review": structure}
                 else:
                     data = {"verifications": [], "structure_facts": self.facts}
-                return AgentResponse(data=data, raw_text=json.dumps(data))
+                return AgentResponse(data=data, raw_text=json.dumps(data),
+                                     usage={"model": "fixture-model"})
 
         review, _, _ = self.review("agent", adapter=Agent())
         self.assertEqual(calls, ["semantic_review", "verify_findings"])
         self.assertEqual(review["structure"]["automatic"]["status"], "NOT_CONFIGURED")
         self.assertEqual(review["steps"]["structure_review"]["status"], "COMPLETED")
         self.assertEqual(review["steps"]["semantic_review"]["status"], "COMPLETED")
+        self.assertEqual(review["structure"]["advisory"]["usage"]["model"], "fixture-model")
+        self.assertIn("duration_seconds", review["structure"]["advisory"])
         self.assertEqual(review["structure"]["advisory"]["findings"][0]["facts"]["status"], "unsupported")
         self.assertEqual(review["advisory"]["findings"], [])
         self.assertEqual(review["verdict"], "PASS")

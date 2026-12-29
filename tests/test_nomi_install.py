@@ -72,7 +72,17 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing dependency on PATH: git"):
                 installer.dependencies()
 
-    def test_cleanup_failure_after_activation_preserves_published_runner(self):
+    def test_stale_activation_lock_directory_does_not_block_activation(self):
+        lock = self.skills / ".nomi-code-review-install-lock"
+        lock.mkdir()
+        installer.activate_skill(self.skill, None, b"version one")
+        self.assertEqual(installer.existing_skill(self.skill).partition(installer.MANAGED)[0], b"version one")
+        first = installer.existing_skill(self.skill)
+        installer.activate_skill(self.skill, first, b"version two")
+        self.assertIn(b"version two", installer.existing_skill(self.skill))
+        self.assertTrue(lock.is_file())
+
+    def test_failure_after_activation_preserves_published_runner(self):
         def materialize(source):
             template = source / installer.SKILL
             template.parent.mkdir(parents=True)
@@ -83,12 +93,11 @@ class InstallerTests(unittest.TestCase):
             python.parent.mkdir(parents=True)
             python.touch()
 
-        original_rmdir = Path.rmdir
+        original_activate = installer.activate_skill
 
-        def rmdir(path):
-            if path.name == ".nomi-code-review-install-lock":
-                raise OSError("failed to clean up activation lock")
-            return original_rmdir(path)
+        def activate_then_fail(directory, previous, body):
+            original_activate(directory, previous, body)
+            raise OSError("failed after activation")
 
         home = self.root / "data"
         with (patch.object(installer, "dependencies"),
@@ -96,8 +105,8 @@ class InstallerTests(unittest.TestCase):
               patch.object(installer.venv.EnvBuilder, "create", side_effect=create_venv),
               patch.object(installer.subprocess, "run"),
               patch.object(installer.subprocess, "check_output", return_value="code-review 1.3.0"),
-              patch.object(Path, "rmdir", rmdir)):
-            with self.assertRaisesRegex(OSError, "activation lock"):
+              patch.object(installer, "activate_skill", side_effect=activate_then_fail)):
+            with self.assertRaisesRegex(OSError, "failed after activation"):
                 installer.install(home, self.skills)
 
         content = installer.existing_skill(self.skill)

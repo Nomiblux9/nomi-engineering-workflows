@@ -92,8 +92,19 @@ def existing_skill(directory: Path) -> bytes | None:
 def activate_skill(directory: Path, previous: bytes | None, body: bytes) -> None:
     content = body + MANAGED + hashlib.sha256(body).hexdigest().encode() + b" -->\n"
     lock = directory.with_name(".nomi-code-review-install-lock")
-    lock.mkdir()
-    try:
+    if lock.is_dir():
+        try:
+            lock.rmdir()
+        except OSError as exc:
+            raise ValueError(f"Stale activation lock directory is not empty: {lock}") from exc
+    with lock.open("a+b") as stream:
+        stream.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix=".nomi-skill-", dir=directory.parent) as temp:
             staged = Path(temp) / "skill"
             staged.mkdir()
@@ -105,8 +116,6 @@ def activate_skill(directory: Path, previous: bytes | None, body: bytes) -> None
                 staged.rename(directory)
             else:
                 file.replace(directory / "SKILL.md")
-    finally:
-        lock.rmdir()
 
 
 def dependencies() -> None:
